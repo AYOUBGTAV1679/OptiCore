@@ -25,3 +25,8 @@ The branch now contains the previously missing cache implementation and test fil
 ## CI verification
 
 The workflow runs on pushes to `main` and `development/**`, pull requests targeting `main`, and manual dispatch. It first runs the standalone Java cache regression tests, then runs the ForgeGradle build and uploads the JAR if successful. Check the Actions run result before distributing a build.
+
+## Branch and pull-request audit (Alpha 16 session)
+- `development/shader-option-controls` already contains every commit of `development/alpha-07-cache-hardening` and `feature/shader-option-controls` (it is behind neither), so it is the single consolidated development branch.
+- `main` holds only an old Alpha 06 source archive and one document; it has no source tree or CI, and was not changed.
+- PR #1 (alpha-07-cache-hardening -> main, open, 594 commits) and PR #2 ("Add functional shader option sliders and nested screens") are both fully contained in the development branch. Do not merge unfinished work into `main`; open a single PR from the development branch when a stable build exists.

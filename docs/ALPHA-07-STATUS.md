@@ -54,7 +54,8 @@ Do not implement a shadow draw by replaying vanilla chunk layers from this diagn
 
 - The main settings screen has a two-column layout with the currently implemented zoom, FPS, frame-time, cache-budget, diagnostics, scene-capture, compatibility, and shader-pack controls.
 - The shader-pack manager supports paginated discovery, selection, refresh, and opening the shaderpacks directory. It returns to the page containing the active selection when opened.
-- The shader options screen is intentionally read-only. It previews the parsed `screen` declaration and discovered option identifiers with scrolling; it does not create editable toggles/sliders or apply overrides to shader programs.
+- **Superseded (corrected after a source audit):** this document originally said the shader options screen was read-only. The current source shows otherwise: `ShaderPackOptionsScreen` has editable toggle/cycle buttons and a `DiscreteOptionSlider`, supports nested `screen.*` pages, and persists per-pack values through `ShaderPackOptionStore`; `ShaderPackRuntime` applies the saved overrides to vertex/fragment GLSL via `ShaderOptionSourceProcessor` before compilation, and the override set is part of the program cache key.
+- What this audit does **not** establish: that the screen behaves correctly in a live client at all GUI scales, that values reach a *running* shader on real hardware, or that any third-party shader pack works. Overrides only take effect for programs OptiCore actually executes, which today is only the limited fullscreen path. Unit tests cover parsing, source processing and persistence, not on-screen behaviour.
 - UI labels for the current shader option preview are localized in English and Arabic. The layouts have passed source/build checks where Actions reports success, but still require visual verification in a live Minecraft client at multiple GUI scales and window sizes.
 
 ## Next milestone
