@@ -42,7 +42,9 @@ jobs:
           gradle-version: '8.8'
 
       - name: Run cache regression tests
+        shell: bash
         run: |
+          set -o pipefail
           mkdir -p reports
           bash scripts/run-cache-tests.sh 2>&1 | tee reports/unit-tests-${{ matrix.forge_version }}.txt
 
