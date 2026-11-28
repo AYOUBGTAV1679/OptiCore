@@ -73,7 +73,9 @@ javac --release 17 -Xlint:all -Werror -d "$OUT" \
   src/test/java/dev/opticore/client/shader/RenderTargetEvictionPlannerSelfTest.java \
   src/test/java/dev/opticore/client/shader/ShaderRenderGraphSelfTest.java \
   src/main/java/dev/opticore/client/shader/ShaderRenderGraphExecutor.java \
-  src/test/java/dev/opticore/client/shader/ShaderRenderGraphExecutorSelfTest.java
+  src/test/java/dev/opticore/client/shader/ShaderRenderGraphExecutorSelfTest.java \
+  src/main/java/dev/opticore/ctm/*.java src/test/java/dev/opticore/ctm/*.java \
+  src/main/java/dev/opticore/light/*.java src/test/java/dev/opticore/light/*.java
 java -cp "$OUT" dev.opticore.cache.SmartChunkCacheSelfTest
 java -cp "$OUT" dev.opticore.cache.ImmutableMeshSnapshotSelfTest
 java -cp "$OUT" dev.opticore.client.FrameTimeMonitorSelfTest
@@ -109,3 +111,5 @@ java -cp "$OUT" dev.opticore.client.shader.AtmosphericFogProfileSelfTest
 java -cp "$OUT" dev.opticore.client.shader.RenderTargetEvictionPlannerSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShaderRenderGraphSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShaderRenderGraphExecutorSelfTest
+java -cp "$OUT" dev.opticore.ctm.ConnectedTextureSelfTest
+java -cp "$OUT" dev.opticore.light.DynamicLightSchedulerSelfTest
