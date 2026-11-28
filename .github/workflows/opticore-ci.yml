@@ -42,7 +42,9 @@ jobs:
           gradle-version: '8.8'
 
       - name: Run cache regression tests
-        run: bash scripts/run-cache-tests.sh
+        run: |
+          mkdir -p reports
+          bash scripts/run-cache-tests.sh 2>&1 | tee reports/unit-tests-${{ matrix.forge_version }}.txt
 
       - name: Validate client Mixin registration
         run: python3 scripts/check-mixin-config.py
@@ -55,6 +57,23 @@ jobs:
 
       - name: Verify packaged Mixin registration
         run: python3 scripts/check-packaged-mixin.py
+
+      - name: Assemble release ZIP
+        run: |
+          mkdir -p release/OptiCore-${{ matrix.forge_version }}
+          cp build/libs/*.jar release/OptiCore-${{ matrix.forge_version }}/
+          cp README.md release/OptiCore-${{ matrix.forge_version }}/
+          cp -r docs examples release/OptiCore-${{ matrix.forge_version }}/
+          cp reports/unit-tests-${{ matrix.forge_version }}.txt release/OptiCore-${{ matrix.forge_version }}/
+          (cd release && zip -qr ../OptiCore-release-forge-${{ matrix.forge_version }}.zip OptiCore-${{ matrix.forge_version }})
+
+      - name: Upload release ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: OptiCore-release-${{ matrix.forge_version }}
+          path: OptiCore-release-forge-${{ matrix.forge_version }}.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
