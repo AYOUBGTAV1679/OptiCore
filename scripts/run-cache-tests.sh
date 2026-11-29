@@ -117,5 +117,6 @@ java -cp "$OUT" dev.opticore.ctm.ConnectedTextureSelfTest
 java -cp "$OUT" dev.opticore.light.DynamicLightSchedulerSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmPropertiesSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmRuleCatalogSelfTest
+java -cp "$OUT" dev.opticore.ctm.CtmTileLayoutSelfTest
 java -cp "$OUT" dev.opticore.diagnostics.DiagnosticsSelfTest
 java -cp "$OUT" dev.opticore.lang.LangConsistencySelfTest

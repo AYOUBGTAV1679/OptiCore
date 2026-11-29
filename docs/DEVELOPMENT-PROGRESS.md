@@ -72,7 +72,7 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 - [x] Bounded CTM rule parser and regression tests.
 - [x] Client resource-pack rule discovery and reload snapshot.
 - [ ] Resolve block selectors and matchTiles against actual registries/models.
-- [ ] Verify standard CTM tile-order mapping against a known implementation/resource pack.
+- [x] Standard 47-tile mapping verified against the Continuity reference for all 256 masks (`CtmTileLayout`, see `docs/CTM-TILE-LAYOUT.md`). Still unverified against OptiFine itself and against a real resource pack.
 - [ ] Resolve atlas texture entries.
 - [ ] Rewrite baked-quad UVs using the verified tile mapping.
 - [ ] Live in-game CTM test with a known resource pack.
