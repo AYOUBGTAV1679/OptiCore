@@ -15,3 +15,9 @@ NOT done: the screen does not use this yet. Wiring needs a Forge-side adapter th
 `Runtime.maxMemory()`, `GlShaderCapabilities.query()` (render thread), `ModList`, `FMLLoader` versions and the
 shader runtime's error list, then draws the lines in `OptiCoreCompatibilityScreen`. That adapter has not been
 written because it cannot be compiled in the authoring environment.
+
+## Update: screen wiring
+`OptiCoreCompatibilityScreen` now has a "Diagnostics..." button opening `OptiCoreDiagnosticsScreen`, fed by `OptiCoreDiagnostics`
+(Minecraft/Forge version, heap, OpenGL via `GlShaderCapabilities`, loaded mods, last world-pass failure, cache budget, world-pass flag).
+Known limitation: the report sentences themselves are English-only (the screen title/buttons are translated).
+Not verified: appearance at different GUI scales, behavior in a live client.

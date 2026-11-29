@@ -60,5 +60,7 @@
   "screen.opticore.shaders.options_page": "Options %s/%s  •  %s editable",
   "screen.opticore.shaders.options_declarations": "Detected declarations: %s  •  Recognized overrides are applied when a shader program is compiled.",
   "screen.opticore.shaders.preflight_summary": "Sources: %s | paired: %s | preflight ready: %s/%s%s",
-  "screen.opticore.shaders.limited_suffix": " (limited)"
+  "screen.opticore.shaders.limited_suffix": " (limited)",
+  "screen.opticore.diagnostics.title": "OptiCore Diagnostics",
+  "screen.opticore.diagnostics.open": "Diagnostics..."
 }

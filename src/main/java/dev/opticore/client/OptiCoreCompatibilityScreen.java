@@ -23,6 +23,9 @@ public class OptiCoreCompatibilityScreen extends Screen {
         entries = ModCompatibilityScanner.scan();
         addRenderableWidget(Button.builder(Component.translatable("screen.opticore.back"), b -> minecraft.setScreen(parent))
                 .bounds(width / 2 - 50, height - 28, 100, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.diagnostics.open"),
+                b -> minecraft.setScreen(new OptiCoreDiagnosticsScreen(this)))
+                .bounds(width / 2 + 60, height - 28, 110, 20).build());
     }
 
     @Override
