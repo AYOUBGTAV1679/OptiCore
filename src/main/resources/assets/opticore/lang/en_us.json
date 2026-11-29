@@ -50,5 +50,15 @@
   "screen.opticore.color.title": "World Color Grading",
   "screen.opticore.color.exposure": "Exposure: %s",
   "screen.opticore.color.contrast": "Contrast: %s",
-  "screen.opticore.color.saturation": "Saturation: %s"
+  "screen.opticore.color.saturation": "Saturation: %s",
+  "screen.opticore.back": "Back",
+  "screen.opticore.compat.title": "OptiCore Compatibility",
+  "screen.opticore.compat.disclaimer": "Presence scan only — detected does not mean compatible",
+  "screen.opticore.shaders.reset_pack": "Reset pack",
+  "screen.opticore.shaders.options_editable_note": "Editable declarations — saved locally",
+  "screen.opticore.shaders.options_truncated": "Warning: shader option inventory is incomplete (scan limits reached)",
+  "screen.opticore.shaders.options_page": "Options %s/%s  •  %s editable",
+  "screen.opticore.shaders.options_declarations": "Detected declarations: %s  •  Recognized overrides are applied when a shader program is compiled.",
+  "screen.opticore.shaders.preflight_summary": "Sources: %s | paired: %s | preflight ready: %s/%s%s",
+  "screen.opticore.shaders.limited_suffix": " (limited)"
 }

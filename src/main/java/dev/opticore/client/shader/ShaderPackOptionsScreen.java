@@ -124,7 +124,7 @@ public final class ShaderPackOptionsScreen extends Screen {
                 .bounds(center + 80, navY, 70, 20).build();
         next.active = end < visibleOptions.size();
         addRenderableWidget(next);
-        addRenderableWidget(Button.builder(Component.literal("Reset pack"),
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.shaders.reset_pack"),
                 ignored -> resetPackOptions()).bounds(center - 150, height - 29, 100, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("screen.opticore.done"),
                 ignored -> onClose()).bounds(center + 50, height - 29, 100, 20).build());
@@ -264,7 +264,7 @@ public final class ShaderPackOptionsScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFF);
         graphics.drawCenteredString(font, Component.literal(packName), width / 2, 27, 0xC8E6FF);
-        graphics.drawCenteredString(font, Component.literal("Editable declarations — saved locally"),
+        graphics.drawCenteredString(font, Component.translatable("screen.opticore.shaders.options_editable_note"),
                 width / 2, 43, 0xA6D8A8);
         if (!screenDefinition.isBlank() && screenNames.isEmpty()) {
             String declaration = screenDefinition.length() > 100
@@ -273,21 +273,20 @@ public final class ShaderPackOptionsScreen extends Screen {
         }
         if (discoveredOptions.truncated()) {
             graphics.drawCenteredString(font,
-                    Component.literal("Warning: shader option inventory is incomplete (scan limits reached)"),
+                    Component.translatable("screen.opticore.shaders.options_truncated"),
                     width / 2, 166, 0xFFCC66);
         }
         List<ShaderOptionParser.Option> visibleOptions = visibleOptions();
         int pageCount = Math.max(1, (visibleOptions.size() + OPTIONS_PER_PAGE - 1) / OPTIONS_PER_PAGE);
         graphics.drawCenteredString(font,
-                Component.literal("Options " + (visibleOptions.isEmpty() ? 0 : optionPage + 1)
-                        + "/" + pageCount + "  •  " + visibleOptions.size() + " editable"),
+                Component.translatable("screen.opticore.shaders.options_page",
+                        visibleOptions.isEmpty() ? 0 : optionPage + 1, pageCount, visibleOptions.size()),
                 width / 2, height - 68, 0xAAAAAA);
         if (!saveStatus.isEmpty()) graphics.drawCenteredString(font, Component.literal(saveStatus),
                 width / 2, height - 82, saveStatus.equals("Save failed") ? 0xFF7777 : 0xA6D8A8);
 
         graphics.drawCenteredString(font,
-                Component.literal("Detected declarations: " + rows.size()
-                        + "  •  Recognized overrides are applied when a shader program is compiled."),
+                Component.translatable("screen.opticore.shaders.options_declarations", rows.size()),
                 width / 2, height - 96, 0x888888);
 
         // The declaration inventory was already scrollable, but its rows were never

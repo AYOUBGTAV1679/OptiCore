@@ -50,5 +50,15 @@
   "screen.opticore.color.title": "تدرّج ألوان العالم",
   "screen.opticore.color.exposure": "التعريض: %s",
   "screen.opticore.color.contrast": "التباين: %s",
-  "screen.opticore.color.saturation": "التشبّع: %s"
+  "screen.opticore.color.saturation": "التشبّع: %s",
+  "screen.opticore.back": "رجوع",
+  "screen.opticore.compat.title": "توافق OptiCore",
+  "screen.opticore.compat.disclaimer": "فحص وجود فقط — الظهور في القائمة لا يعني التوافق",
+  "screen.opticore.shaders.reset_pack": "إعادة ضبط الحزمة",
+  "screen.opticore.shaders.options_editable_note": "تصريحات قابلة للتعديل — تُحفظ محليًا",
+  "screen.opticore.shaders.options_truncated": "تحذير: قائمة خيارات الشيدر غير مكتملة (تم بلوغ حدود الفحص)",
+  "screen.opticore.shaders.options_page": "الخيارات %s/%s  •  %s قابلة للتعديل",
+  "screen.opticore.shaders.options_declarations": "التصريحات المكتشفة: %s  •  تُطبَّق التجاوزات المعترف بها عند ترجمة برنامج الشيدر.",
+  "screen.opticore.shaders.preflight_summary": "المصادر: %s | المقترنة: %s | الجاهزة بعد الفحص المسبق: %s/%s%s",
+  "screen.opticore.shaders.limited_suffix": " (محدود)"
 }

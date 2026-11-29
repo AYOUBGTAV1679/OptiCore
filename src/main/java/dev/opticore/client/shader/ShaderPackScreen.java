@@ -198,11 +198,12 @@ public final class ShaderPackScreen extends Screen {
 
         if (selectedInventory.sourceFiles() > 0) {
             graphics.drawCenteredString(font,
-                    Component.literal("Sources: " + selectedInventory.sourceFiles()
-                            + " | paired: " + selectedPrograms.pairedPrograms()
-                            + " | preflight ready: " + selectedCompatibility.readyPrograms()
-                            + "/" + selectedCompatibility.pairedPrograms()
-                            + (selectedCompatibility.truncated() ? " (limited)" : "")),
+                    Component.translatable("screen.opticore.shaders.preflight_summary",
+                            selectedInventory.sourceFiles(), selectedPrograms.pairedPrograms(),
+                            selectedCompatibility.readyPrograms(), selectedCompatibility.pairedPrograms(),
+                            selectedCompatibility.truncated()
+                                    ? Component.translatable("screen.opticore.shaders.limited_suffix")
+                                    : Component.empty()),
                     width / 2, height - 96,
                     selectedCompatibility.allInspectedProgramsReady() ? 0xA6D8A8 : 0xFFCC66);
         }

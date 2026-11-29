@@ -14,14 +14,14 @@ public class OptiCoreCompatibilityScreen extends Screen {
     private int firstVisible;
 
     public OptiCoreCompatibilityScreen(Screen parent) {
-        super(Component.literal("OptiCore Compatibility"));
+        super(Component.translatable("screen.opticore.compat.title"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
         entries = ModCompatibilityScanner.scan();
-        addRenderableWidget(Button.builder(Component.literal("Back"), b -> minecraft.setScreen(parent))
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.back"), b -> minecraft.setScreen(parent))
                 .bounds(width / 2 - 50, height - 28, 100, 20).build());
     }
 
@@ -30,7 +30,7 @@ public class OptiCoreCompatibilityScreen extends Screen {
         renderBackground(graphics);
         graphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFF);
         graphics.drawCenteredString(font,
-                Component.literal("Presence scan only — detected does not mean compatible"),
+                Component.translatable("screen.opticore.compat.disclaimer"),
                 width / 2, 22, 0xFFCC55);
 
         int rowHeight = 27;
