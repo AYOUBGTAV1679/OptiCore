@@ -1,57 +1,108 @@
-# OptiCore development progress (session hand-off)
+# OptiCore development progress
 
-Base: `development/shader-option-controls` @ `5673375` (GitHub Actions Run 1229 shown as successful on the public Actions page; per-job detail not inspected).
-Work branch: `development/lighting-ctm-core` (pushed to origin, no force; not merged into `main`).
+## Current branch
+- Branch: `development/lighting-ctm-core`.
+- Current source commit: `b23fd39196945f00fa1fdda390caa494e30e74a4` (correct CTM catalog test paths).
+- Branch is pushed to GitHub and has not been merged into `main`.
+- Base branch: `development/shader-option-controls` at `5673375`.
 
-## Environment limits in the authoring sandbox (verified, not assumed)
-- No access to maven.minecraftforge.net, services.gradle.org, Maven Central, Mojang hosts: **no Gradle/Forge build, no JAR, no Mixin runtime check, no Minecraft launch.**
-- No GitHub credentials: nothing was pushed; GitHub Actions has not run on these changes.
-- JDK 17 compiler available: standalone Java tests and Python checks run.
+## Work already present before this session's latest commits
+- CTM face axes, 8-neighbour matching core, 47 visual-mask classes, and CTM properties parser.
+- Dynamic-light source scheduler core with bounded source set, falloff, section dirty tracking, and budgeted drain.
+- Diagnostics report/settings advisor and a diagnostics screen reachable from the compatibility screen.
+- English/Arabic UI localization changes and language consistency checks.
+- CI workflow builds Forge variants, runs regression/Mixin checks, and uploads JAR and release ZIP artifacts.
 
-## Commits in this session
-| Commit | Subject |
-|---|---|
-| `f05ff17` | Add connected-texture neighbour matching core with tests |
-| `5650ba4` | Add dynamic-light source scheduler core with tests |
-| `809cf99` | Run CTM and dynamic-light tests in the regression script; document scope |
-| `47cf35d` | Add CTM rule-file parser and validator with tests |
-| `6b061bc` | CI: keep unit-test report and upload a release ZIP per Forge version |
-| `ce7ae95` | CI: fail the test step when tests fail even when output is tee'd |
-| `1c24192` | Add diagnostics report and settings advisor cores with tests |
-| `db8012e` | Docs: correct stale 'read-only shader options' claim; record branch/PR audit |
-| `f4a710e` | Localize remaining hardcoded shader/compat UI strings (en/ar) and add language consistency test |
+The CTM and dynamic-light logic cores are not equivalent to completed rendering features. The dynamic-light scheduler is not yet connected to entity/item light sources or actual world lighting. CTM is not yet connected to baked model quads or UV remapping.
 
-## Checks executed (this tree, JDK 17)
-- `bash scripts/run-cache-tests.sh`: exit code **0** (javac `-Xlint:all -Werror` clean).
-- `python3 scripts/check-mixin-config.py`: OK (static config check only).
-- `python3 scripts/test-packaged-mixin.py`: 7 tests OK (checker's own unit tests, synthetic JARs).
-- `python3 scripts/check-packaged-mixin.py`: **not run** - requires a built JAR (none exists).
-- `./gradlew clean build`, Forge 47.0.0/47.2.0/47.4.29 builds: **not run.**
+## Work completed in this session
 
-## Implemented and tested in isolation (NOT connected to the game)
-- `dev.opticore.ctm`: face axes, 8-neighbour mask, 47 visual classes, rule-file parser/validator.
-- `dev.opticore.light`: bounded source set, falloff, per-section dirty tracking, budgeted drain.
-- `dev.opticore.diagnostics`: hardware heuristics, settings advisor, diagnostics report lines.
-- Language consistency check (en_us/ar_sa) and localization of 10 previously hard-coded UI strings (Forge-side edits: syntax-checked only, never compiled against Forge).
-- CI workflow now keeps test reports and uploads a release ZIP per Forge version (YAML parses; never executed).
+### 1. CTM parser hardening
+Commit: `f1bc6472c0f252ed717240401bfe02e7e816ac3b`
+- Reject duplicate recognized CTM keys instead of silently accepting the last value.
+- Reject empty recognized values.
+- Accept both `#` and `!` comment lines.
+- Return a validation error for null input instead of throwing.
+- Add regression checks for these cases.
 
-## Not done (all require a compile/run loop)
-Terrain/entity/block-entity world passes, shadow map rendering, water reflections, mesh-cache integration with chunk compilation, dynamic-light and CTM integration into meshing/lightmaps, diagnostics-screen adapter, OptiFine pack compatibility, benchmarks (none exist; no performance claim is made), live compatibility tests for the 39 listed mods (every row stays "not tested").
+### 2. CTM resource discovery and reload snapshot
+Commit: `645788f5b8275447c7b016f8a6160fd636526888`
+- Add a bounded, deterministic, Minecraft-independent `CtmRuleCatalog`.
+- Add immutable per-rule snapshots with parser issues and catalog diagnostics.
+- Add client-side `CtmRuleRepository` to discover `optifine/ctm/*.properties` through Minecraft's active `ResourceManager`.
+- Bound catalog size to 512 rules and each rule file to 32 KiB.
+- Refresh the CTM catalog on client resource reload alongside existing render-cache invalidation.
+- Add tests for deterministic ordering, path filtering, invalid/unsupported rules, unreadable/oversized resources, and catalog limits.
+- Explicit boundary: this discovers and parses rule files only. It does not yet resolve block selectors, atlas textures, OptiFine tile ordering, or rewrite baked-quad UVs.
 
-## Exact next action
-1. Push this branch (`git am` the exported patches or merge the bundle) and let GitHub Actions run; read the three Forge job logs and fix any compile error in the Forge-side edits first.
-2. Download the produced JAR, run `python3 scripts/check-packaged-mixin.py` against it.
-3. Only then start Forge-side integration, in this order: diagnostics-screen adapter (smallest), CTM model-quad remapping, dynamic-light hook, mesh-cache hook with vanilla fallback.
+### 3. CI test-script correction
+The first CI attempt for resource discovery failed before compilation because two existing test source paths in `scripts/run-cache-tests.sh` incorrectly pointed to `src/main/java`. The paths were corrected to `src/test/java` in commit `b23fd39196945f00fa1fdda390caa494e30e74a4`.
 
+## Verified GitHub Actions
 
-## GitHub Actions results (confirmed through the Actions API, not assumed)
-| Commit | Run | Result |
-|---|---|---|
-| `4c4fa17` (Alpha 16 cores, CTM parser, localization, CI report/ZIP steps) | 46274959729 | success on Forge 47.0.0, 47.2.0, 47.4.29; all steps incl. regression tests, Mixin checks, Gradle build, packaged-Mixin check, release ZIP |
-| `be00208` (diagnostics screen wiring - first Forge-side integration) | 46275341097 | success on all three; every step green; `Surface build errors` skipped (no failure) |
+### CTM parser hardening
+Run `46275944867` completed successfully:
+- Forge 47.0.0: success.
+- Forge 47.2.0: success.
+- Forge 47.4.29: success.
+- Regression tests, Mixin configuration check, packaged-Mixin checker tests, Forge build, packaged-Mixin verification, JAR upload, and release ZIP upload all passed.
 
-CI produced JARs and release ZIPs per Forge version (artifacts `OptiCore-Forge-1.20.1-<ver>`, `OptiCore-release-<ver>`).
-Still unverified: running the JAR in Minecraft (Mixin application at runtime, screens, rendering). Download artifacts from the run page; they cannot be fetched from the authoring sandbox.
+### CTM resource discovery
+Run `46276351179` failed at the regression-test step due to the test-source path typo described above. No Forge build ran in that attempt.
 
-## Updated next action
-Remaining order: CTM model-quad remapping, dynamic-light hook, mesh-cache hook with vanilla fallback, then world pass / shadows. Each step: push, read the CI result, fix, repeat.
+After correcting the paths, run `46276455875` completed successfully:
+- Forge 47.0.0: success.
+- Forge 47.2.0: success.
+- Forge 47.4.29: success.
+- Regression tests, Mixin configuration check, packaged-Mixin checker tests, Forge build, packaged-Mixin verification, JAR upload, and release ZIP upload all passed.
+- The build-error annotation step was skipped because no build error occurred.
+
+Artifacts from run `46276455875` (unexpired when checked):
+- Forge JAR artifacts: `15316486833` (47.0.0), `15316910524` (47.2.0), `15316655743` (47.4.29).
+- Release ZIP artifacts: `15316920426` (47.0.0), `15316975292` (47.2.0), `15316905055` (47.4.29).
+
+The 47.2.0 JAR artifact was downloaded and inspected. It contains `META-INF/mods.toml`, `opticore.mixins.json`, `dev/opticore/OptiCore.class`, `dev/opticore/client/CtmRuleRepository.class`, and `dev/opticore/ctm/CtmRuleCatalog.class`. The packaged JAR size is 302,782 bytes.
+
+This proves the source compiles and the CTM discovery adapter is packaged. It does not prove resource reload behavior in a live Minecraft client or actual CTM texture rendering.
+
+## Remaining work — honest status
+
+### CTM
+- [x] Minecraft-independent neighbour-mask core.
+- [x] Bounded CTM rule parser and regression tests.
+- [x] Client resource-pack rule discovery and reload snapshot.
+- [ ] Resolve block selectors and matchTiles against actual registries/models.
+- [ ] Verify standard CTM tile-order mapping against a known implementation/resource pack.
+- [ ] Resolve atlas texture entries.
+- [ ] Rewrite baked-quad UVs using the verified tile mapping.
+- [ ] Live in-game CTM test with a known resource pack.
+
+### Dynamic lighting
+- [x] Minecraft-independent source scheduler core and tests.
+- [ ] Read held-item, dropped-item, and entity light sources.
+- [ ] Convert dirty sections into safe chunk rebuild/light updates.
+- [ ] Integrate lighting into actual rendered scene or chunk data.
+- [ ] Live visual and performance test.
+
+### Other renderer work
+- [ ] Connect mesh cache to chunk compilation with complete cache identity and vanilla fallback.
+- [ ] Implement terrain/entity/block-entity rendering passes.
+- [ ] Render and sample real shadow maps.
+- [ ] Implement water reflection pass.
+- [ ] Expand shader-pack interfaces beyond the experimental fullscreen contract.
+- [ ] Test supported mod combinations in a live client.
+- [ ] Record FPS and frame-time benchmarks; no performance improvement is currently claimed.
+
+## Validation boundary
+- CI confirms standalone regression tests, Mixin metadata checks, and Forge compilation for 47.0.0, 47.2.0, and 47.4.29.
+- CI does not prove Mixins apply correctly in a live client, the resource listener runs correctly with actual packs, CTM visuals work, mods are compatible, or FPS improves.
+- Live-client validation requires launching Minecraft 1.20.1 with Forge, loading a test resource pack/world, and inspecting logs and visuals.
+
+## Next implementation sequence
+1. Verify CTM tile-number mapping with a reference implementation and test pack.
+2. Implement baked-quad UV remapping with strict vanilla fallback.
+3. Add real block selector and matchTiles resolution.
+4. Implement the dynamic-light entity/item source adapter and chunk invalidation path.
+5. Connect mesh cache to vanilla chunk compilation only after cache identity and fallback are proven.
+6. Continue to world passes, real shadows, and water reflections.
+7. Run CI after each milestone and do not mark a visual feature complete without live-client evidence.
