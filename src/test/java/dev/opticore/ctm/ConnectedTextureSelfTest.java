@@ -17,7 +17,7 @@ public final class ConnectedTextureSelfTest {
     }
 
     public static void main(String[] a) {
-        faceBasis(); classes(); matcher();
+        faceBasis(); classes(); equivalence(); matcher();
         System.out.println("ConnectedTextureSelfTest: " + passed + " checks passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -54,6 +54,19 @@ public final class ConnectedTextureSelfTest {
                 == (ConnectionMask.N | ConnectionMask.E | ConnectionMask.NE));
         check("corner with one edge dropped", ConnectionMask.canonical(ConnectionMask.N | ConnectionMask.NE) == ConnectionMask.N);
         check("full mask is its own class distinct from empty", ConnectionMask.classIndex(255) != ConnectionMask.classIndex(0));
+    }
+
+    /** Proves that the 47 ids are exactly the canonical-mask equivalence classes. */
+    static void equivalence() {
+        int[] canonical = new int[256];
+        for (int m = 0; m < 256; m++) canonical[m] = ConnectionMask.canonical(m);
+        for (int a = 0; a < 256; a++) {
+            for (int b = 0; b < 256; b++) {
+                boolean sameCanonical = canonical[a] == canonical[b];
+                boolean sameClass = ConnectionMask.classIndex(a) == ConnectionMask.classIndex(b);
+                check("class equivalence " + a + "/" + b, sameCanonical == sameClass);
+            }
+        }
     }
 
     static void matcher() {
