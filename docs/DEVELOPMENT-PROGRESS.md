@@ -1,7 +1,7 @@
 # OptiCore development progress (session hand-off)
 
 Base: `development/shader-option-controls` @ `5673375` (GitHub Actions Run 1229 shown as successful on the public Actions page; per-job detail not inspected).
-Work branch (local only, **not pushed**): `development/lighting-ctm-core`.
+Work branch: `development/lighting-ctm-core` (pushed to origin, no force; not merged into `main`).
 
 ## Environment limits in the authoring sandbox (verified, not assumed)
 - No access to maven.minecraftforge.net, services.gradle.org, Maven Central, Mojang hosts: **no Gradle/Forge build, no JAR, no Mixin runtime check, no Minecraft launch.**
@@ -42,3 +42,16 @@ Terrain/entity/block-entity world passes, shadow map rendering, water reflection
 1. Push this branch (`git am` the exported patches or merge the bundle) and let GitHub Actions run; read the three Forge job logs and fix any compile error in the Forge-side edits first.
 2. Download the produced JAR, run `python3 scripts/check-packaged-mixin.py` against it.
 3. Only then start Forge-side integration, in this order: diagnostics-screen adapter (smallest), CTM model-quad remapping, dynamic-light hook, mesh-cache hook with vanilla fallback.
+
+
+## GitHub Actions results (confirmed through the Actions API, not assumed)
+| Commit | Run | Result |
+|---|---|---|
+| `4c4fa17` (Alpha 16 cores, CTM parser, localization, CI report/ZIP steps) | 46274959729 | success on Forge 47.0.0, 47.2.0, 47.4.29; all steps incl. regression tests, Mixin checks, Gradle build, packaged-Mixin check, release ZIP |
+| `be00208` (diagnostics screen wiring - first Forge-side integration) | 46275341097 | success on all three; every step green; `Surface build errors` skipped (no failure) |
+
+CI produced JARs and release ZIPs per Forge version (artifacts `OptiCore-Forge-1.20.1-<ver>`, `OptiCore-release-<ver>`).
+Still unverified: running the JAR in Minecraft (Mixin application at runtime, screens, rendering). Download artifacts from the run page; they cannot be fetched from the authoring sandbox.
+
+## Updated next action
+Remaining order: CTM model-quad remapping, dynamic-light hook, mesh-cache hook with vanilla fallback, then world pass / shadows. Each step: push, read the CI result, fix, repeat.
