@@ -3,16 +3,17 @@ package dev.opticore.ctm;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Parser/validator for a connected-textures rule file ({@code *.properties}) in a resource pack.
- * Pure text processing: no Minecraft types, no file access. Reports problems instead of guessing.
+ * Parser/validator for a connected-textures rule file in a resource pack.
+ * Pure text processing: no Minecraft types and no file access. Reports problems instead of guessing.
  *
  * Recognised keys: method, tiles, matchBlocks, matchTiles, faces, connect. Other keys are reported as
- * ignored (not an error). Key semantics follow OptiFine's published CTM format as understood by the
- * author; they have NOT been checked against real packs or OptiFine itself.
+ * ignored (not an error). Key semantics follow the documented subset understood by OptiCore; they have
+ * NOT been checked against real packs or OptiFine itself.
  */
 public final class CtmProperties {
     public static final int MAX_TILES = 1024;
@@ -31,24 +32,49 @@ public final class CtmProperties {
 
     private CtmProperties(String method, List<String> tiles, List<String> matchBlocks, List<String> matchTiles,
                           Set<CtmFace> faces, String connect, List<String> errors, List<String> ignoredKeys) {
-        this.method = method; this.tiles = Collections.unmodifiableList(tiles);
+        this.method = method;
+        this.tiles = Collections.unmodifiableList(tiles);
         this.matchBlocks = Collections.unmodifiableList(matchBlocks);
         this.matchTiles = Collections.unmodifiableList(matchTiles);
-        this.faces = Collections.unmodifiableSet(faces); this.connect = connect;
-        this.errors = Collections.unmodifiableList(errors); this.ignoredKeys = Collections.unmodifiableList(ignoredKeys);
+        this.faces = Collections.unmodifiableSet(faces);
+        this.connect = connect;
+        this.errors = Collections.unmodifiableList(errors);
+        this.ignoredKeys = Collections.unmodifiableList(ignoredKeys);
     }
 
     public static CtmProperties parse(String text) {
         List<String> errors = new ArrayList<>(), ignored = new ArrayList<>();
+        if (text == null) {
+            errors.add("input is null");
+            text = "";
+        }
+
         String method = null, connect = null, tilesRaw = null, blocksRaw = null, tileMatchRaw = null, facesRaw = null;
+        Set<String> seenKeys = new HashSet<>();
         String[] lines = text.split("\\R", -1);
         if (lines.length > MAX_LINES) errors.add("too many lines (" + lines.length + " > " + MAX_LINES + ")");
+
         for (int i = 0; i < Math.min(lines.length, MAX_LINES); i++) {
             String line = lines[i].trim();
-            if (line.isEmpty() || line.startsWith("#")) continue;
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) continue;
             int eq = line.indexOf('=');
-            if (eq <= 0) { errors.add("line " + (i + 1) + ": expected key=value"); continue; }
+            if (eq <= 0) {
+                errors.add("line " + (i + 1) + ": expected key=value");
+                continue;
+            }
+
             String key = line.substring(0, eq).trim(), val = line.substring(eq + 1).trim();
+            boolean recognised = switch (key) {
+                case "method", "tiles", "matchBlocks", "matchTiles", "faces", "connect" -> true;
+                default -> false;
+            };
+            if (!recognised) {
+                ignored.add(key);
+                continue;
+            }
+            if (!seenKeys.add(key)) errors.add("line " + (i + 1) + ": duplicate key '" + key + "'");
+            if (val.isEmpty()) errors.add("line " + (i + 1) + ": empty value for '" + key + "'");
+
             switch (key) {
                 case "method" -> method = val;
                 case "tiles" -> tilesRaw = val;
@@ -56,11 +82,11 @@ public final class CtmProperties {
                 case "matchTiles" -> tileMatchRaw = val;
                 case "faces" -> facesRaw = val;
                 case "connect" -> connect = val;
-                default -> ignored.add(key);
+                default -> throw new IllegalStateException("unreachable recognised key: " + key);
             }
         }
-        if (method == null) method = "ctm"; // documented default
 
+        if (method == null) method = "ctm";
         List<String> tiles = new ArrayList<>();
         if (tilesRaw == null) errors.add("missing 'tiles'");
         else expandTiles(tilesRaw, tiles, errors);
@@ -69,7 +95,6 @@ public final class CtmProperties {
         if (blocks.isEmpty() && matchT.isEmpty()) errors.add("needs matchBlocks or matchTiles");
 
         Set<CtmFace> faces = parseFaces(facesRaw, errors);
-
         if (connect == null) connect = blocks.isEmpty() ? "tile" : "block";
         if (!connect.equals("block") && !connect.equals("tile") && !connect.equals("state")) {
             errors.add("unknown connect value '" + connect + "'");
@@ -77,54 +102,69 @@ public final class CtmProperties {
         return new CtmProperties(method, tiles, blocks, matchT, faces, connect, errors, ignored);
     }
 
-    /** Why OptiCore cannot render this rule today (empty = it can use the matching core). Includes parse errors. */
+    /** Why OptiCore cannot render this rule today (empty = it can use the matching core). */
     public List<String> unsupportedReasons() {
-        List<String> r = new ArrayList<>(errors);
-        if (!method.equals("ctm")) r.add("method '" + method + "' is not implemented (only 'ctm' is)");
-        else if (tiles.size() != ConnectionMask.CLASS_COUNT) {
-            r.add("method 'ctm' needs " + ConnectionMask.CLASS_COUNT + " tiles, found " + tiles.size());
+        List<String> reasons = new ArrayList<>(errors);
+        if (!method.equals("ctm")) {
+            reasons.add("method '" + method + "' is not implemented (only 'ctm' is)");
+        } else if (tiles.size() != ConnectionMask.CLASS_COUNT) {
+            reasons.add("method 'ctm' needs " + ConnectionMask.CLASS_COUNT + " tiles, found " + tiles.size());
         }
-        if (connect.equals("state")) r.add("connect=state is not implemented");
-        return r;
+        if (connect.equals("state")) reasons.add("connect=state is not implemented");
+        return reasons;
     }
 
     private static void expandTiles(String raw, List<String> out, List<String> errors) {
-        for (String tok : raw.trim().split("\\s+")) {
-            if (tok.isEmpty()) continue;
-            int dash = tok.indexOf('-');
-            if (dash > 0 && dash < tok.length() - 1 && isInt(tok.substring(0, dash)) && isInt(tok.substring(dash + 1))) {
-                int a = Integer.parseInt(tok.substring(0, dash)), b = Integer.parseInt(tok.substring(dash + 1));
-                if (a > b) { errors.add("descending tile range '" + tok + "'"); continue; }
-                if ((long) b - a + 1 + out.size() > MAX_TILES) { errors.add("more than " + MAX_TILES + " tiles"); return; }
-                for (int n = a; n <= b; n++) out.add(Integer.toString(n));
+        if (raw.isBlank()) return;
+        for (String token : raw.trim().split("\\s+")) {
+            if (token.isEmpty()) continue;
+            int dash = token.indexOf('-');
+            if (dash > 0 && dash < token.length() - 1
+                    && isInt(token.substring(0, dash)) && isInt(token.substring(dash + 1))) {
+                int first = Integer.parseInt(token.substring(0, dash));
+                int last = Integer.parseInt(token.substring(dash + 1));
+                if (first > last) {
+                    errors.add("descending tile range '" + token + "'");
+                    continue;
+                }
+                if ((long) last - first + 1 + out.size() > MAX_TILES) {
+                    errors.add("more than " + MAX_TILES + " tiles");
+                    return;
+                }
+                for (int number = first; number <= last; number++) out.add(Integer.toString(number));
             } else {
-                if (out.size() >= MAX_TILES) { errors.add("more than " + MAX_TILES + " tiles"); return; }
-                out.add(tok);
+                if (out.size() >= MAX_TILES) {
+                    errors.add("more than " + MAX_TILES + " tiles");
+                    return;
+                }
+                out.add(token);
             }
         }
     }
 
-    private static boolean isInt(String s) {
-        if (s.isEmpty() || s.length() > 9) return false;
-        for (int i = 0; i < s.length(); i++) if (!Character.isDigit(s.charAt(i))) return false;
+    private static boolean isInt(String value) {
+        if (value.isEmpty() || value.length() > 9) return false;
+        for (int i = 0; i < value.length(); i++) if (!Character.isDigit(value.charAt(i))) return false;
         return true;
     }
 
     private static List<String> tokens(String raw, boolean namespaceBlocks) {
         List<String> out = new ArrayList<>();
-        if (raw == null) return out;
-        for (String t : raw.trim().split("\\s+")) {
-            if (t.isEmpty()) continue;
-            out.add(namespaceBlocks && t.indexOf(':') < 0 && t.indexOf('=') < 0 ? "minecraft:" + t : t);
+        if (raw == null || raw.isBlank()) return out;
+        for (String token : raw.trim().split("\\s+")) {
+            if (token.isEmpty()) continue;
+            out.add(namespaceBlocks && token.indexOf(':') < 0 && token.indexOf('=') < 0
+                    ? "minecraft:" + token : token);
         }
         return out;
     }
 
     private static Set<CtmFace> parseFaces(String raw, List<String> errors) {
+        if (raw == null) return EnumSet.allOf(CtmFace.class);
         Set<CtmFace> set = EnumSet.noneOf(CtmFace.class);
-        if (raw == null || raw.isBlank()) return EnumSet.allOf(CtmFace.class);
-        for (String t : raw.trim().split("[\\s,]+")) {
-            switch (t.toLowerCase(java.util.Locale.ROOT)) {
+        if (raw.isBlank()) return set;
+        for (String token : raw.trim().split("[\\s,]+")) {
+            switch (token.toLowerCase(java.util.Locale.ROOT)) {
                 case "all" -> set.addAll(EnumSet.allOf(CtmFace.class));
                 case "sides" -> set.addAll(EnumSet.of(CtmFace.NORTH, CtmFace.SOUTH, CtmFace.EAST, CtmFace.WEST));
                 case "top" -> set.add(CtmFace.UP);
@@ -133,7 +173,7 @@ public final class CtmProperties {
                 case "south" -> set.add(CtmFace.SOUTH);
                 case "east" -> set.add(CtmFace.EAST);
                 case "west" -> set.add(CtmFace.WEST);
-                default -> errors.add("unknown face '" + t + "'");
+                default -> errors.add("unknown face '" + token + "'");
             }
         }
         return set;

@@ -51,6 +51,15 @@ public final class CtmPropertiesSelfTest {
         check("CRLF input parses", CtmProperties.parse("tiles=0-46\r\nmatchBlocks=stone\r\n").unsupportedReasons().isEmpty());
         check("mixed tile names and ranges", CtmProperties.parse("tiles=a 3-5 b\nmatchBlocks=stone").tiles.equals(java.util.List.of("a", "3", "4", "5", "b")));
 
+        CtmProperties duplicate = CtmProperties.parse("tiles=0-46\ntiles=0-46\nmatchBlocks=stone");
+        check("duplicate recognized keys are rejected", duplicate.errors.stream().anyMatch(s -> s.contains("duplicate key 'tiles'")));
+        CtmProperties empty = CtmProperties.parse("tiles=\nmatchBlocks=stone");
+        check("empty tile value is rejected", empty.errors.stream().anyMatch(s -> s.contains("empty value for 'tiles'")));
+        CtmProperties emptyFaces = CtmProperties.parse("tiles=0-46\nmatchBlocks=stone\nfaces=");
+        check("explicit empty faces are rejected", !emptyFaces.errors.isEmpty() && emptyFaces.faces.isEmpty());
+        check("bang comments are ignored", CtmProperties.parse("! comment\ntiles=0-46\nmatchBlocks=stone").unsupportedReasons().isEmpty());
+        check("null input returns a validation error", CtmProperties.parse(null).errors.stream().anyMatch(s -> s.contains("input is null")));
+
         System.out.println("CtmPropertiesSelfTest: " + passed + " checks passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
