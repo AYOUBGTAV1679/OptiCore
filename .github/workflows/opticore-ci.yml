@@ -55,7 +55,20 @@ jobs:
         run: python3 scripts/test-packaged-mixin.py
 
       - name: Build Forge mod
-        run: gradle --no-daemon clean build -Pforge_version=${{ matrix.forge_version }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          gradle --no-daemon clean build -Pforge_version=${{ matrix.forge_version }} 2>&1 | tee reports/gradle-build-${{ matrix.forge_version }}.log
+
+      - name: Surface build errors as annotations
+        if: failure()
+        shell: bash
+        run: |
+          # Makes compiler errors readable through the check-run annotations API (job logs are not
+          # reachable from some external tooling). Only the first 40 matching lines are emitted.
+          grep -E "error:|FAILED|What went wrong|Execution failed|Test .* failed" reports/gradle-build-${{ matrix.forge_version }}.log 2>/dev/null \
+            | head -40 | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=build ${{ matrix.forge_version }}::${line:0:400}"; done || true
 
       - name: Verify packaged Mixin registration
         run: python3 scripts/check-packaged-mixin.py
