@@ -57,8 +57,8 @@ javac --release 17 -Xlint:all -Werror -d "$OUT" \
   src/test/java/dev/opticore/client/shader/DirectionalShadowCameraSelfTest.java \
   src/main/java/dev/opticore/client/shader/DirectionalSunSnapshot.java \
   src/test/java/dev/opticore/client/shader/DirectionalSunSnapshotSelfTest.java \
-  src/main/java/dev/opticore/client/shader/Matrix3NormalSelfTest.java \
-  src/main/java/dev/opticore/client/shader/Matrix4InverseSelfTest.java \
+  src/test/java/dev/opticore/client/shader/Matrix3NormalSelfTest.java \
+  src/test/java/dev/opticore/client/shader/Matrix4InverseSelfTest.java \
   src/main/java/dev/opticore/client/shader/SceneUniformSnapshot.java \
   src/main/java/dev/opticore/client/shader/SceneEnvironmentSnapshot.java \
   src/test/java/dev/opticore/client/shader/SceneEnvironmentSnapshotSelfTest.java \
