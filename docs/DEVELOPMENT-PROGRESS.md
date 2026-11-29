@@ -74,7 +74,8 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 - [ ] Resolve block selectors and matchTiles against actual registries/models.
 - [x] Standard 47-tile mapping verified against the Continuity reference for all 256 masks (`CtmTileLayout`, see `docs/CTM-TILE-LAYOUT.md`). Still unverified against OptiFine itself and against a real resource pack.
 - [ ] Resolve atlas texture entries.
-- [ ] Rewrite baked-quad UVs using the verified tile mapping.
+- [x] UV remap math (`CtmUvRemapper`: pure, refuses non-finite/out-of-sprite input so callers keep the vanilla quad). Tested standalone only.
+- [ ] Rewrite baked-quad UVs using the verified tile mapping (needs the model hook: compute per-face masks in `getModelData`, store them in `ModelData`, remap in `getQuads`; not started).
 - [ ] Live in-game CTM test with a known resource pack.
 
 ### Dynamic lighting
@@ -106,3 +107,8 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 5. Connect mesh cache to vanilla chunk compilation only after cache identity and fallback are proven.
 6. Continue to world passes, real shadows, and water reflections.
 7. Run CI after each milestone and do not mark a visual feature complete without live-client evidence.
+
+## CI results added by the CTM layout session
+| Commit | Run | Result |
+|---|---|---|
+| `46d53d7` (CTM 47-tile layout + reference-fingerprint tests) | 46301260099 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 |
