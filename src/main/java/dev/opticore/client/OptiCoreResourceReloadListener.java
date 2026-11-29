@@ -8,13 +8,14 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 /**
- * Invalidates derived render artifacts whenever client resources are rebuilt
- * (for example after F3+T or changing resource packs).
+ * Invalidates derived render artifacts and refreshes parsed CTM rule metadata whenever
+ * client resources are rebuilt (for example after F3+T or changing resource packs).
  */
 public final class OptiCoreResourceReloadListener implements ResourceManagerReloadListener {
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
         ChunkRenderCache.onResourcesReloaded();
+        CtmRuleRepository.reload(resourceManager);
         // Resource reload callbacks are not guaranteed to run with the GL
         // context current. Defer program deletion to Minecraft's render queue.
         RenderSystem.recordRenderCall(() -> {
@@ -26,6 +27,6 @@ public final class OptiCoreResourceReloadListener implements ResourceManagerRelo
 
     @Override
     public String getName() {
-        return "OptiCore render cache invalidation";
+        return "OptiCore render cache and CTM rule reload";
     }
 }

@@ -57,8 +57,8 @@ javac --release 17 -Xlint:all -Werror -d "$OUT" \
   src/test/java/dev/opticore/client/shader/DirectionalShadowCameraSelfTest.java \
   src/main/java/dev/opticore/client/shader/DirectionalSunSnapshot.java \
   src/test/java/dev/opticore/client/shader/DirectionalSunSnapshotSelfTest.java \
-  src/test/java/dev/opticore/client/shader/Matrix3NormalSelfTest.java \
-  src/test/java/dev/opticore/client/shader/Matrix4InverseSelfTest.java \
+  src/main/java/dev/opticore/client/shader/Matrix3NormalSelfTest.java \
+  src/main/java/dev/opticore/client/shader/Matrix4InverseSelfTest.java \
   src/main/java/dev/opticore/client/shader/SceneUniformSnapshot.java \
   src/main/java/dev/opticore/client/shader/SceneEnvironmentSnapshot.java \
   src/test/java/dev/opticore/client/shader/SceneEnvironmentSnapshotSelfTest.java \
@@ -116,5 +116,6 @@ java -cp "$OUT" dev.opticore.client.shader.ShaderRenderGraphExecutorSelfTest
 java -cp "$OUT" dev.opticore.ctm.ConnectedTextureSelfTest
 java -cp "$OUT" dev.opticore.light.DynamicLightSchedulerSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmPropertiesSelfTest
+java -cp "$OUT" dev.opticore.ctm.CtmRuleCatalogSelfTest
 java -cp "$OUT" dev.opticore.diagnostics.DiagnosticsSelfTest
 java -cp "$OUT" dev.opticore.lang.LangConsistencySelfTest
