@@ -29,7 +29,15 @@ public final class CtmRuleRepository {
         return snapshot;
     }
 
+    /** Reads and installs rules for a new resource stack; also replaces the CTM runtime state. */
     public static void reload(ResourceManager resourceManager) {
+        CtmRuleCatalog.Snapshot fresh = read(resourceManager);
+        snapshot = fresh;
+        dev.opticore.client.ctm.CtmRuntime.install(fresh);
+    }
+
+    /** Reads and parses rules without installing them anywhere. */
+    public static CtmRuleCatalog.Snapshot read(ResourceManager resourceManager) {
         Map<ResourceLocation, Resource> discovered = resourceManager.listResources(
                 "optifine/ctm", id -> id.getPath().endsWith(".properties"));
         List<Map.Entry<ResourceLocation, Resource>> ordered = new ArrayList<>(discovered.entrySet());
@@ -42,7 +50,7 @@ public final class CtmRuleRepository {
             Map.Entry<ResourceLocation, Resource> entry = ordered.get(index);
             contents.put(entry.getKey().toString(), readBounded(entry.getValue()));
         }
-        snapshot = CtmRuleCatalog.parse(contents, omitted);
+        return CtmRuleCatalog.parse(contents, omitted);
     }
 
     private static String readBounded(Resource resource) {

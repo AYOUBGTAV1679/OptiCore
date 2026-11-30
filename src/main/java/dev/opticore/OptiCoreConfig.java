@@ -11,6 +11,7 @@ public final class OptiCoreConfig {
     public static final ForgeConfigSpec.BooleanValue SHOW_FRAME_TIME;
     public static final ForgeConfigSpec.BooleanValue CAPTURE_SCENE_UNIFORMS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_EXPERIMENTAL_WORLD_PASS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_CONNECTED_TEXTURES;
     public static final ForgeConfigSpec.DoubleValue ZOOM_FACTOR;
     public static final ForgeConfigSpec.DoubleValue WORLD_FOG_STRENGTH;
     public static final ForgeConfigSpec.DoubleValue WORLD_FOG_START;
@@ -38,6 +39,8 @@ public final class OptiCoreConfig {
                 .define("captureSceneUniforms", false);
         ENABLE_EXPERIMENTAL_WORLD_PASS = builder.comment("Capture vanilla scene color/depth and apply the experimental fullscreen GLSL color pass after the level render. Disable if your graphics setup has rendering issues.")
                 .define("experimentalWorldPass", false);
+        ENABLE_CONNECTED_TEXTURES = builder.comment("EXPERIMENTAL: apply OptiFine-format connected-texture rules (optifine/ctm/*.properties, method=ctm, matchBlocks) to block models. Not yet verified in a live client, so it is off by default. Takes effect after a resource reload (F3+T).")
+                .define("experimentalConnectedTextures", false);
         RENDER_CACHE_BUDGET_MB = builder.comment("CPU-side render artifact cache budget in MiB.")
                 .defineInRange("renderCacheBudgetMb", 32, 8, 512);
         ZOOM_FACTOR = builder.comment("Zoom multiplier. Lower values zoom in further.")
