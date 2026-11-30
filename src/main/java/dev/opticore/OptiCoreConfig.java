@@ -12,6 +12,10 @@ public final class OptiCoreConfig {
     public static final ForgeConfigSpec.BooleanValue CAPTURE_SCENE_UNIFORMS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_EXPERIMENTAL_WORLD_PASS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_CONNECTED_TEXTURES;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_DYNAMIC_LIGHT;
+    public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_MAX_SOURCES;
+    public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_REBUILD_BUDGET;
+    public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_SCAN_INTERVAL_TICKS;
     public static final ForgeConfigSpec.DoubleValue ZOOM_FACTOR;
     public static final ForgeConfigSpec.DoubleValue WORLD_FOG_STRENGTH;
     public static final ForgeConfigSpec.DoubleValue WORLD_FOG_START;
@@ -41,6 +45,14 @@ public final class OptiCoreConfig {
                 .define("experimentalWorldPass", false);
         ENABLE_CONNECTED_TEXTURES = builder.comment("EXPERIMENTAL: apply OptiFine-format connected-texture rules (optifine/ctm/*.properties, method=ctm, matchBlocks) to block models. Not yet verified in a live client, so it is off by default. Takes effect after a resource reload (F3+T).")
                 .define("experimentalConnectedTextures", false);
+        ENABLE_DYNAMIC_LIGHT = builder.comment("EXPERIMENTAL: enable client-only dynamic light from held/dropped light-emitting blocks, burning entities, and Blazes. Requires the experimental renderer hook; off by default.")
+                .define("experimentalDynamicLight", false);
+        DYNAMIC_LIGHT_MAX_SOURCES = builder.comment("Maximum tracked dynamic-light sources.")
+                .defineInRange("dynamicLightMaxSources", 64, 1, 256);
+        DYNAMIC_LIGHT_REBUILD_BUDGET = builder.comment("Maximum chunk sections invalidated for dynamic light per client tick.")
+                .defineInRange("dynamicLightRebuildBudget", 4, 1, 32);
+        DYNAMIC_LIGHT_SCAN_INTERVAL_TICKS = builder.comment("Client ticks between dynamic-light source scans.")
+                .defineInRange("dynamicLightScanIntervalTicks", 2, 1, 20);
         RENDER_CACHE_BUDGET_MB = builder.comment("CPU-side render artifact cache budget in MiB.")
                 .defineInRange("renderCacheBudgetMb", 32, 8, 512);
         ZOOM_FACTOR = builder.comment("Zoom multiplier. Lower values zoom in further.")
