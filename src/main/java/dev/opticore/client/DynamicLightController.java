@@ -1,0 +1,138 @@
+package dev.opticore.client;
+
+import dev.opticore.light.DynamicLightScheduler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.monster.Blaze;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Client-only dynamic-light source collection and bounded section invalidation.
+ *
+ * The light-color mixin consumes the scheduler's calculated level. This controller only
+ * observes client entities; it never changes server/world block-light data.
+ */
+public final class DynamicLightController {
+    private static final DynamicLightScheduler SCHEDULER = new DynamicLightScheduler(64);
+    private static final Set<Long> ACTIVE_SOURCE_IDS = new HashSet<>();
+    private static ClientLevel trackedLevel;
+    private static int ticksUntilScan;
+
+    private DynamicLightController() {}
+
+    public static void tick(Minecraft minecraft) {
+        if (!dev.opticore.OptiCoreConfig.ENABLE_DYNAMIC_LIGHT.get()
+                || minecraft.level == null || minecraft.levelRenderer == null) {
+            reset(minecraft.levelRenderer);
+            return;
+        }
+
+        ClientLevel level = minecraft.level;
+        if (trackedLevel != level) {
+            // Source IDs and section coordinates are only meaningful within one client level.
+            SCHEDULER.clear();
+            SCHEDULER.drainDirtySections(Integer.MAX_VALUE);
+            ACTIVE_SOURCE_IDS.clear();
+            trackedLevel = level;
+            ticksUntilScan = 0;
+        }
+
+        SCHEDULER.setMaxSources(dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_MAX_SOURCES.get());
+        if (ticksUntilScan-- <= 0) {
+            ticksUntilScan = dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_SCAN_INTERVAL_TICKS.get() - 1;
+            scan(level);
+        }
+
+        int budget = dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get();
+        for (long section : SCHEDULER.drainDirtySections(budget)) {
+            int sx = DynamicLightScheduler.sectionX(section);
+            int sy = DynamicLightScheduler.sectionY(section);
+            int sz = DynamicLightScheduler.sectionZ(section);
+            minecraft.levelRenderer.setSectionDirty(sx << 4, sy << 4, sz << 4, false);
+        }
+    }
+
+    private static void scan(ClientLevel level) {
+        Set<Long> seen = new HashSet<>();
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof Player player) {
+                updateItemSource(player, player.getMainHandItem(), 1L, seen);
+                updateItemSource(player, player.getOffhandItem(), 2L, seen);
+            } else if (entity instanceof ItemEntity itemEntity) {
+                updateItemSource(itemEntity, itemEntity.getItem(), 3L, seen);
+            }
+
+            int entityLight = entity.isOnFire() ? 15 : (entity instanceof Blaze ? 10 : 0);
+            if (entityLight > 0) {
+                long id = sourceId(entity, 0L);
+                SCHEDULER.update(id, entity.getX(), entity.getY() + entity.getBbHeight() * 0.5,
+                        entity.getZ(), entityLight);
+                seen.add(id);
+            }
+        }
+
+        for (long previous : ACTIVE_SOURCE_IDS) {
+            if (!seen.contains(previous)) SCHEDULER.remove(previous);
+        }
+        ACTIVE_SOURCE_IDS.clear();
+        ACTIVE_SOURCE_IDS.addAll(seen);
+    }
+
+    private static void updateItemSource(Entity entity, ItemStack stack, long slot, Set<Long> seen) {
+        if (stack.isEmpty()) return;
+        Block block = Block.byItem(stack.getItem());
+        BlockState state = block.defaultBlockState();
+        int light = state.getLightEmission();
+        if (light <= 0) return;
+
+        long id = sourceId(entity, slot);
+        double yOffset = entity instanceof Player ? Math.min(1.35, entity.getBbHeight() * 0.8) : 0.25;
+        SCHEDULER.update(id, entity.getX(), entity.getY() + yOffset, entity.getZ(), light);
+        seen.add(id);
+    }
+
+    private static long sourceId(Entity entity, long slot) {
+        return (((long) entity.getId()) << 3) ^ slot;
+    }
+
+    private static void reset(LevelRenderer renderer) {
+        if (trackedLevel == null && ACTIVE_SOURCE_IDS.isEmpty()) return;
+        SCHEDULER.clear();
+        ACTIVE_SOURCE_IDS.clear();
+        trackedLevel = null;
+        ticksUntilScan = 0;
+        if (renderer != null) {
+            for (long section : SCHEDULER.drainDirtySections(
+                    dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get())) {
+                renderer.setSectionDirty(DynamicLightScheduler.sectionX(section) << 4,
+                        DynamicLightScheduler.sectionY(section) << 4,
+                        DynamicLightScheduler.sectionZ(section) << 4, false);
+            }
+        } else {
+            SCHEDULER.drainDirtySections(Integer.MAX_VALUE);
+        }
+    }
+
+    public static int sourceCount() {
+        return SCHEDULER.sourceCount();
+    }
+
+    public static int pendingSections() {
+        return SCHEDULER.pendingSections();
+    }
+
+    /** Returns extra block light only; the mixin combines it with vanilla light using max(). */
+    public static int lightAt(BlockPos pos) {
+        return SCHEDULER.lightAt(pos.getX(), pos.getY(), pos.getZ());
+    }
+}
