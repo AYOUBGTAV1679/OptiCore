@@ -106,7 +106,7 @@ public final class DynamicLightController {
     }
 
     private static void reset(LevelRenderer renderer) {
-        if (trackedLevel == null && ACTIVE_SOURCE_IDS.isEmpty()) return;
+        if (trackedLevel == null && ACTIVE_SOURCE_IDS.isEmpty() && SCHEDULER.pendingSections() == 0) return;
         SCHEDULER.clear();
         ACTIVE_SOURCE_IDS.clear();
         trackedLevel = null;
