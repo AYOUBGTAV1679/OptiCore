@@ -87,6 +87,10 @@ public class OptiCoreSettingsScreen extends Screen {
             button.setMessage(warmthText());
         }).bounds(left, rowY(top, 6), COLUMN_WIDTH, ROW_HEIGHT).build());
 
+        addToggle(right, rowY(top, 6), "screen.opticore.dynamic_light",
+                OptiCoreConfig.ENABLE_DYNAMIC_LIGHT,
+                () -> OptiCoreConfig.ENABLE_DYNAMIC_LIGHT.get());
+
         addRenderableWidget(Button.builder(fogStartText(), button -> {
             double[] levels = {16D, 24D, 32D, 48D, 64D, 96D, 128D};
             double current = OptiCoreConfig.WORLD_FOG_START.get();
