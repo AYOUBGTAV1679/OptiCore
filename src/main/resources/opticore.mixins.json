@@ -10,7 +10,8 @@
     "ChunkCompileResultsAccessor",
     "RebuildTaskRegionAccessor",
     "ChunkRebuildCaptureMixin",
-    "RenderChunkRegionAccessor"
+    "RenderChunkRegionAccessor",
+    "LevelRendererDynamicLightMixin"
   ],
   "injectors": {
     "defaultRequire": 1
