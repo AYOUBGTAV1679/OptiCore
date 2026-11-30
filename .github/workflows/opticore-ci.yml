@@ -73,6 +73,11 @@ jobs:
       - name: Verify packaged Mixin registration
         run: python3 scripts/check-packaged-mixin.py
 
+      - name: Verify packaged JAR contents
+        run: |
+          python3 scripts/check-jar-contents.py --self-test
+          python3 scripts/check-jar-contents.py
+
       - name: Assemble release ZIP
         run: |
           mkdir -p release/OptiCore-${{ matrix.forge_version }}
