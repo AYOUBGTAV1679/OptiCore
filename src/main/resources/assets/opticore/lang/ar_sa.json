@@ -62,5 +62,6 @@
   "screen.opticore.shaders.preflight_summary": "المصادر: %s | المقترنة: %s | الجاهزة بعد الفحص المسبق: %s/%s%s",
   "screen.opticore.shaders.limited_suffix": " (محدود)",
   "screen.opticore.diagnostics.title": "تشخيص OptiCore",
-  "screen.opticore.diagnostics.open": "التشخيص..."
+  "screen.opticore.diagnostics.open": "التشخيص...",
+  "screen.opticore.dynamic_light": "الإضاءة الديناميكية (تجريبية): %s"
 }
