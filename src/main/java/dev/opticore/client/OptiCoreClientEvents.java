@@ -103,6 +103,7 @@ public final class OptiCoreClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         ChunkMeshCapture.setObservationEnabled(OptiCoreConfig.SHOW_CHUNK_DIAGNOSTICS.get());
+        DynamicLightController.tick(mc);
         if (mc.player == null || mc.level == null) return;
         ChunkRenderCache.applyConfiguredBudget();
         ChunkDiagnostics.tick(mc);
