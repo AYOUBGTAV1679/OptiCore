@@ -62,5 +62,6 @@
   "screen.opticore.shaders.preflight_summary": "Sources: %s | paired: %s | preflight ready: %s/%s%s",
   "screen.opticore.shaders.limited_suffix": " (limited)",
   "screen.opticore.diagnostics.title": "OptiCore Diagnostics",
-  "screen.opticore.diagnostics.open": "Diagnostics..."
+  "screen.opticore.diagnostics.open": "Diagnostics...",
+  "screen.opticore.dynamic_light": "Dynamic Lighting (Experimental): %s"
 }
