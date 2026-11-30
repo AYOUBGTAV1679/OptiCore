@@ -128,3 +128,7 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 
 Status: CTM Forge code COMPILES and is packaged. It has NOT been executed in Minecraft (see `docs/CTM-INTEGRATION.md`).
 Next action: live test of CTM (resource pack steps in that document), then Dynamic Lighting.
+
+## Dynamic lighting review (this session)
+- Another session pushed a parallel dynamic-lighting implementation (`DynamicLightController`, `LevelRendererDynamicLightMixin`) while this session was working. To avoid a double hook and duplicate config keys, this session's own Forge glue was NOT pushed (kept locally on `local/my-dynamic-light-attempt`); only its pure, tested core (lock-free snapshot, selector) was ported.
+- That implementation failed CI on all three Forge versions (run 46502445835, `setSectionDirty` call). Fixed in the next commit; see `docs/DYNAMIC-LIGHTING.md`.

@@ -93,3 +93,28 @@ assert "ChunkRenderCache.storeMesh(" in capture_bridge, (
 )
 
 print("Mixin config checks: OK (client-only registration, diagnostics, chunk compile capture)")
+
+dyn_source = (root / "src/main/java/dev/opticore/mixin/LevelRendererDynamicLightMixin.java").read_text(encoding="utf-8")
+assert "LevelRendererDynamicLightMixin" in client_mixins, "Dynamic-light Mixin must be registered as client-only"
+for descriptor in (
+    "getLightColor(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)I",
+    "getLightColor(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;)I",
+):
+    assert descriptor in dyn_source, f"Dynamic-light Mixin must hook {descriptor}"
+assert dyn_source.count("require = 0") == 2 and "require = 1" not in dyn_source, (
+    "Dynamic-light injectors must stay optional so a missing target cannot stop the game"
+)
+assert dyn_source.index("snapshot.isEmpty()") < dyn_source.index("snapshot.lightAt("), (
+    "Dynamic-light hot path must return before doing any work when no source is active"
+)
+assert "OptiCoreConfig" not in dyn_source and "Minecraft.getInstance()" not in dyn_source, (
+    "Dynamic-light hot path must not read config or the Minecraft singleton per light sample"
+)
+assert "(packed & ~0xF0)" in dyn_source and "dynamicBlock <= vanillaBlock" in dyn_source, (
+    "Dynamic light may only raise the block-light nibble"
+)
+controller = (root / "src/main/java/dev/opticore/client/DynamicLightController.java").read_text(encoding="utf-8")
+assert "<< 4, false)" not in controller and "setSectionDirty(sx << 4" not in controller, (
+    "setSectionDirty takes section coordinates; never scale them back to block coordinates"
+)
+print("Dynamic-light Mixin and controller checks: OK")

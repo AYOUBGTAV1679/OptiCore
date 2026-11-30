@@ -115,6 +115,7 @@ java -cp "$OUT" dev.opticore.client.shader.ShaderRenderGraphSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShaderRenderGraphExecutorSelfTest
 java -cp "$OUT" dev.opticore.ctm.ConnectedTextureSelfTest
 java -cp "$OUT" dev.opticore.light.DynamicLightSchedulerSelfTest
+java -cp "$OUT" dev.opticore.light.DynamicLightSnapshotSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmPropertiesSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmRuleCatalogSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmTileLayoutSelfTest

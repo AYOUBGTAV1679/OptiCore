@@ -1,6 +1,7 @@
 package dev.opticore.client;
 
 import dev.opticore.light.DynamicLightScheduler;
+import dev.opticore.light.DynamicLightSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -55,10 +56,7 @@ public final class DynamicLightController {
 
         int budget = dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get();
         for (long section : SCHEDULER.drainDirtySections(budget)) {
-            int sx = DynamicLightScheduler.sectionX(section);
-            int sy = DynamicLightScheduler.sectionY(section);
-            int sz = DynamicLightScheduler.sectionZ(section);
-            minecraft.levelRenderer.setSectionDirty(sx << 4, sy << 4, sz << 4, false);
+            markSectionDirty(minecraft.levelRenderer, level, section);
         }
     }
 
@@ -112,15 +110,30 @@ public final class DynamicLightController {
         trackedLevel = null;
         ticksUntilScan = 0;
         if (renderer != null) {
+            ClientLevel current = Minecraft.getInstance().level;
             for (long section : SCHEDULER.drainDirtySections(
                     dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get())) {
-                renderer.setSectionDirty(DynamicLightScheduler.sectionX(section) << 4,
-                        DynamicLightScheduler.sectionY(section) << 4,
-                        DynamicLightScheduler.sectionZ(section) << 4, false);
+                markSectionDirty(renderer, current, section);
             }
         } else {
             SCHEDULER.drainDirtySections(Integer.MAX_VALUE);
         }
+    }
+
+    /**
+     * LevelRenderer.setSectionDirty(int, int, int) takes SECTION coordinates (block coordinates divided by 16),
+     * which is what the scheduler's section keys already are. Sections outside the level's height are skipped
+     * because the renderer's view area would wrap them onto unrelated sections.
+     */
+    private static void markSectionDirty(LevelRenderer renderer, ClientLevel level, long section) {
+        int sy = DynamicLightScheduler.sectionY(section);
+        if (level != null && (sy < level.getMinSection() || sy >= level.getMaxSection())) return;
+        renderer.setSectionDirty(DynamicLightScheduler.sectionX(section), sy, DynamicLightScheduler.sectionZ(section));
+    }
+
+    /** Lock-free view of the active sources; empty (and free to read) whenever dynamic light is off or nothing emits. */
+    public static DynamicLightSnapshot snapshot() {
+        return SCHEDULER.snapshot();
     }
 
     public static int sourceCount() {
@@ -133,6 +146,6 @@ public final class DynamicLightController {
 
     /** Returns extra block light only; the mixin combines it with vanilla light using max(). */
     public static int lightAt(BlockPos pos) {
-        return SCHEDULER.lightAt(pos.getX(), pos.getY(), pos.getZ());
+        return SCHEDULER.snapshot().lightAt(pos.getX(), pos.getY(), pos.getZ());
     }
 }

@@ -35,6 +35,7 @@ public final class DynamicLightScheduler {
     private final Map<Long, Source> sources = new HashMap<>();
     private final LinkedHashSet<Long> dirty = new LinkedHashSet<>();
     private int maxSources;
+    private volatile DynamicLightSnapshot snapshot = DynamicLightSnapshot.EMPTY;
 
     public DynamicLightScheduler(int maxSources) {
         if (maxSources < 0) throw new IllegalArgumentException("maxSources < 0");
@@ -49,7 +50,7 @@ public final class DynamicLightScheduler {
         int lv = Math.max(0, Math.min(MAX_LEVEL, level));
         Source old = sources.get(id);
         if (lv == 0) {
-            if (old != null) { sources.remove(id); markRegion(old); }
+            if (old != null) { sources.remove(id); markRegion(old); publish(); }
             return true;
         }
         if (old == null && sources.size() >= maxSources) return false;
@@ -57,17 +58,19 @@ public final class DynamicLightScheduler {
         if (old != null && old.level == lv && old.cellX() == now.cellX()
                 && old.cellY() == now.cellY() && old.cellZ() == now.cellZ()) {
             sources.put(id, now); // sub-block movement: keep exact position, no re-light needed
+            publish();
             return true;
         }
         sources.put(id, now);
         if (old != null) markRegion(old);
         markRegion(now);
+        publish();
         return true;
     }
 
     public synchronized void remove(long id) {
         Source old = sources.remove(id);
-        if (old != null) markRegion(old);
+        if (old != null) { markRegion(old); publish(); }
     }
 
     /** Lowers or raises the source cap; sources over the new cap are dropped (arbitrary ones) and their regions marked dirty. */
@@ -76,22 +79,30 @@ public final class DynamicLightScheduler {
         maxSources = newMax;
         Iterator<Source> it = sources.values().iterator();
         while (sources.size() > maxSources && it.hasNext()) { markRegion(it.next()); it.remove(); }
+        publish();
     }
 
     public synchronized void clear() {
         for (Source s : sources.values()) markRegion(s);
         sources.clear();
+        publish();
+    }
+
+    /** Drops every source AND every pending section without marking anything (use when the world itself is gone). */
+    public synchronized void reset() {
+        sources.clear();
+        dirty.clear();
+        publish();
+    }
+
+    /** Lock-free view for render threads; replaced as a whole after every change. */
+    public DynamicLightSnapshot snapshot() {
+        return snapshot;
     }
 
     /** Extra light (0..15) that dynamic sources give the block at (bx,by,bz): the strongest single source, never a sum. */
-    public synchronized int lightAt(int bx, int by, int bz) {
-        int best = 0;
-        for (Source s : sources.values()) {
-            double dx = bx + 0.5 - s.x, dy = by + 0.5 - s.y, dz = bz + 0.5 - s.z;
-            int v = s.level - (int) Math.floor(Math.sqrt(dx * dx + dy * dy + dz * dz));
-            if (v > best) best = v;
-        }
-        return best;
+    public int lightAt(int bx, int by, int bz) {
+        return snapshot.lightAt(bx, by, bz);
     }
 
     /** Dynamic light never reduces vanilla light. */
@@ -109,6 +120,17 @@ public final class DynamicLightScheduler {
 
     public synchronized int sourceCount()     { return sources.size(); }
     public synchronized int pendingSections() { return dirty.size(); }
+
+    /** Rebuilds the immutable snapshot from the current sources. Caller holds the lock. */
+    private void publish() {
+        int n = sources.size();
+        if (n == 0) { snapshot = DynamicLightSnapshot.EMPTY; return; }
+        double[] xs = new double[n], ys = new double[n], zs = new double[n];
+        int[] levels = new int[n];
+        int i = 0;
+        for (Source s : sources.values()) { xs[i] = s.x(); ys[i] = s.y(); zs[i] = s.z(); levels[i] = s.level(); i++; }
+        snapshot = new DynamicLightSnapshot(xs, ys, zs, levels);
+    }
 
     // ---- section keys ----
     public static long sectionKey(int sx, int sy, int sz) {

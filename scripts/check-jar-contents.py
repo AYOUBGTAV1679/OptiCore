@@ -16,6 +16,8 @@ REQUIRED = [
     "dev/opticore/ctm/CtmRuleCompiler.class", "dev/opticore/ctm/CtmFaceTileResolver.class",
     "dev/opticore/client/ctm/CtmBakedModel.class", "dev/opticore/client/ctm/CtmModelEvents.class",
     "dev/opticore/client/ctm/CtmTilesSpriteSource.class",
+    "dev/opticore/light/DynamicLightSnapshot.class", "dev/opticore/client/DynamicLightController.class",
+    "dev/opticore/mixin/LevelRendererDynamicLightMixin.class",
     "dev/opticore/diagnostics/SettingsAdvisor.class", "dev/opticore/client/OptiCoreDiagnosticsScreen.class",
     "assets/minecraft/atlases/blocks.json",
     "assets/opticore/lang/en_us.json", "assets/opticore/lang/ar_sa.json",
