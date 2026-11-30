@@ -115,6 +115,16 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 | `46d53d7` (CTM 47-tile layout + reference-fingerprint tests) | 46301260099 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 |
 
 ## CTM integration session (token expired mid-session)
-- The GitHub token expired during this session (HTTP 401), so these commits are **local only**: nothing was pushed and CI has not built them.
+- The first token expired mid-session (HTTP 401); after a new token was supplied the commits were pushed (no force) and built by CI.
 - Commits after `4fff7d1`: pure CTM layers + tests (suite exit 0), Forge model hook (A, config-gated), atlas sprite source (B, high-risk, see doc).
 - Exact next action: push the branch, read the three Forge job results, fix compile errors in `dev.opticore.client.ctm` and `OptiCore.java`, then do a live in-game test using the steps in `docs/CTM-INTEGRATION.md` before enabling anything by default.
+
+### CI results for the CTM integration (confirmed through the Actions API)
+| Commit | Run | Result |
+|---|---|---|
+| `d47a33a` (CTM model hook + atlas source) | 46364760861 | FAILED on all three Forge versions: one compile error, `SpriteSources.register` is private in 1.20.1 (everything else in `dev.opticore.client.ctm` compiled) |
+| `1b35c30` (reflective registration) | 46365180626 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 |
+| `b01779b` (JAR contents check added to CI) | 46365518910 | success on all three, including the new JAR-contents step |
+
+Status: CTM Forge code COMPILES and is packaged. It has NOT been executed in Minecraft (see `docs/CTM-INTEGRATION.md`).
+Next action: live test of CTM (resource pack steps in that document), then Dynamic Lighting.
