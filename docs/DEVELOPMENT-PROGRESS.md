@@ -132,3 +132,11 @@ Next action: live test of CTM (resource pack steps in that document), then Dynam
 ## Dynamic lighting review (this session)
 - Another session pushed a parallel dynamic-lighting implementation (`DynamicLightController`, `LevelRendererDynamicLightMixin`) while this session was working. To avoid a double hook and duplicate config keys, this session's own Forge glue was NOT pushed (kept locally on `local/my-dynamic-light-attempt`); only its pure, tested core (lock-free snapshot, selector) was ported.
 - That implementation failed CI on all three Forge versions (run 46502445835, `setSectionDirty` call). Fixed in the next commit; see `docs/DYNAMIC-LIGHTING.md`.
+
+### CI results for dynamic lighting (confirmed through the Actions API)
+| Commit | Run | Result |
+|---|---|---|
+| `d07364a` (parallel session's dynamic light) | 46502445835 | FAILED on Forge 47.0.0 / 47.2.0 / 47.4.29: `setSectionDirty` called with an unavailable 4-argument signature |
+| `a9a904c` (fixes + lock-free snapshot + both overloads hooked) | 46503476038 | success on all three; tests, mixin config, Gradle build, packaged-Mixin and JAR-contents steps all green |
+
+Dynamic light compiles and is packaged. It has NOT been run in Minecraft.
