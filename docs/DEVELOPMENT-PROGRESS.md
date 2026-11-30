@@ -75,7 +75,8 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 - [x] Standard 47-tile mapping verified against the Continuity reference for all 256 masks (`CtmTileLayout`, see `docs/CTM-TILE-LAYOUT.md`). Still unverified against OptiFine itself and against a real resource pack.
 - [ ] Resolve atlas texture entries.
 - [x] UV remap math (`CtmUvRemapper`: pure, refuses non-finite/out-of-sprite input so callers keep the vanilla quad). Tested standalone only.
-- [ ] Rewrite baked-quad UVs using the verified tile mapping (needs the model hook: compute per-face masks in `getModelData`, store them in `ModelData`, remap in `getQuads`; not started).
+- [x] Pure layers for the model hook (rule compiler, block index, six-face resolver checked against a reference orientation oracle, quad-vertex UV rewriting): tested standalone.
+- [~] Forge-side model hook (`dev.opticore.client.ctm`, see `docs/CTM-INTEGRATION.md`): WRITTEN, NOT COMPILED against Forge, NOT RUN in a client. Needs a CI run, then a live test.
 - [ ] Live in-game CTM test with a known resource pack.
 
 ### Dynamic lighting
@@ -112,3 +113,8 @@ This proves the source compiles and the CTM discovery adapter is packaged. It do
 | Commit | Run | Result |
 |---|---|---|
 | `46d53d7` (CTM 47-tile layout + reference-fingerprint tests) | 46301260099 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 |
+
+## CTM integration session (token expired mid-session)
+- The GitHub token expired during this session (HTTP 401), so these commits are **local only**: nothing was pushed and CI has not built them.
+- Commits after `4fff7d1`: pure CTM layers + tests (suite exit 0), Forge model hook (A, config-gated), atlas sprite source (B, high-risk, see doc).
+- Exact next action: push the branch, read the three Forge job results, fix compile errors in `dev.opticore.client.ctm` and `OptiCore.java`, then do a live in-game test using the steps in `docs/CTM-INTEGRATION.md` before enabling anything by default.
