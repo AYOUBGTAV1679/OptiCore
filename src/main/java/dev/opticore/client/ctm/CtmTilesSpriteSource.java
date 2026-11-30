@@ -12,6 +12,8 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.slf4j.Logger;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 /**
@@ -27,11 +29,25 @@ public final class CtmTilesSpriteSource implements SpriteSource {
 
     private CtmTilesSpriteSource() {}
 
-    /** Registers the source type. Must run before the first atlas load (called from the mod constructor, client only). */
-    public static synchronized void register() {
-        if (type == null) {
-            type = SpriteSources.register("opticore:ctm_tiles", CODEC);
+    /**
+     * Registers the source type. Must run before the first atlas load (called from the mod constructor, client only).
+     * In 1.20.1 SpriteSources.register is private and Forge offers no event for it, so it is invoked reflectively.
+     * The method is found by signature (static, (String, Codec) -> SpriteSourceType) rather than by name, because
+     * names are obfuscated at runtime.
+     */
+    public static synchronized void register() throws ReflectiveOperationException {
+        if (type != null) return;
+        for (Method method : SpriteSources.class.getDeclaredMethods()) {
+            Class<?>[] parameters = method.getParameterTypes();
+            if (Modifier.isStatic(method.getModifiers()) && parameters.length == 2
+                    && parameters[0] == String.class && parameters[1] == Codec.class
+                    && SpriteSourceType.class.isAssignableFrom(method.getReturnType())) {
+                method.setAccessible(true);
+                type = (SpriteSourceType) method.invoke(null, "opticore:ctm_tiles", CODEC);
+                return;
+            }
         }
+        throw new NoSuchMethodException("no static (String, Codec) -> SpriteSourceType method on SpriteSources");
     }
 
     @Override

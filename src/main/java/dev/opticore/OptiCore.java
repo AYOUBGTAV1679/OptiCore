@@ -21,7 +21,7 @@ public class OptiCore {
     private static void registerClientAtlasSource() {
         try {
             dev.opticore.client.ctm.CtmTilesSpriteSource.register();
-        } catch (RuntimeException | LinkageError exception) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
             org.slf4j.LoggerFactory.getLogger(OptiCore.class)
                     .error("OptiCore: could not register the CTM atlas sprite source", exception);
         }

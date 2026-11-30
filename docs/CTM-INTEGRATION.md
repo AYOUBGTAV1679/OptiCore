@@ -29,15 +29,15 @@ Tiles are looked up relative to the rule file (`<dir>/<n>.png`).
 Config `experimentalConnectedTextures` (default `false`). Needs a resource reload (F3+T) after changing.
 
 ## NOT verified (nothing below has been done)
-- Compilation against Forge (CI has not run on this code). Possible API mismatches: `SpriteSources.register`, `SpriteSource.Output.add(ResourceLocation, Resource)`,
-  `ModelResourceLocation.getVariant`, `SpriteContents.name`.
+- Compilation against Forge (CI has not run on this code). CI result for the first push: the only compile error was that `SpriteSources.register` is private in 1.20.1 (fixed by signature-based reflection); the remaining Forge-side CTM code compiled on all three Forge versions.
 - Any in-game behaviour: model wrapping, atlas stitching, correct tile choice on screen, resource reload, world re-entry.
 - Interaction with other mods that replace block models, with Embeddium-style renderers, or with OptiFine.
 - Performance; no claim is made.
 
 ## HIGH-RISK PART: the atlas source
-`blocks.json` is always loaded and names the type `opticore:ctm_tiles`. If registration in the mod constructor fails or runs too late,
-the block atlas definition may fail to parse for every user of the mod. Do not release before a live launch test (title screen, world,
+`blocks.json` is always loaded and names the type `opticore:ctm_tiles`. If registration in the mod constructor fails (it is reflective, see above) or runs too late,
+OptiCore's own `blocks.json` fails to parse. As far as I know vanilla parses each pack's atlas definition separately and only logs
+an error for the broken one, so vanilla's atlas should survive; this has NOT been verified. Do not release before a live launch test (title screen, world,
 F3+T) with and without `experimentalConnectedTextures`. If problems appear, delete `blocks.json` and the `register()` call; the model
 path then simply finds no tile sprites and leaves faces vanilla.
 
