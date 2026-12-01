@@ -49,6 +49,26 @@ public record ShadowUniforms(float[] shadowModelView, float[] shadowProjection,
         program.setUniformMatrix4("shadowProjectionInverse", buffer(shadowProjectionInverse));
     }
 
+    /**
+     * Binds the supplied program, uploads all shadow matrices, and returns the
+     * binding scope for the caller's draw operation. The caller must close the
+     * returned scope after drawing so the previously active program is restored.
+     *
+     * <p>If any uniform upload fails, the previous program is restored before
+     * the exception is propagated.</p>
+     */
+    public GlShaderProgram.Binding bindAndUpload(GlShaderProgram program) {
+        if (program == null) throw new NullPointerException("program");
+        GlShaderProgram.Binding binding = program.bindScoped();
+        try {
+            uploadTo(program);
+            return binding;
+        } catch (RuntimeException | Error failure) {
+            binding.close();
+            throw failure;
+        }
+    }
+
     private static FloatBuffer buffer(float[] matrix) {
         FloatBuffer buffer = BufferUtils.createFloatBuffer(16);
         buffer.put(matrix).flip();
