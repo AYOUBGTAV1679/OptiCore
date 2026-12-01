@@ -2,12 +2,12 @@ package dev.opticore.client.shader;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexBuffer;
+import dev.opticore.mixin.LevelRendererViewAreaAccessor;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ViewArea;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.world.phys.AABB;
-import dev.opticore.mixin.LevelRendererViewAreaAccessor;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,13 +16,13 @@ import java.util.List;
 /**
  * Discovers loaded opaque terrain sections that can contribute to a directional shadow map.
  *
- * <p>This intentionally reads the complete ViewArea grid rather than the player-frustum
- * visibleSections list. It only returns candidates; it does not issue draw calls or alter GL state.</p>
+ * <p>This intentionally reads the complete ViewArea grid rather than the player's frustum-visible
+ * list. It only returns candidates; it does not issue draw calls or alter GL state.</p>
  */
 public final class ShadowTerrainSectionSource {
     public static final int MAX_CANDIDATE_SECTIONS = 8192;
 
-    public record Candidate(SectionRenderDispatcher.RenderSection section,
+    public record Candidate(ChunkRenderDispatcher.RenderChunk section,
                             VertexBuffer solidBuffer, AABB bounds, double distanceSquared) {}
 
     public record Snapshot(List<Candidate> candidates, int scannedSections,
@@ -53,13 +53,13 @@ public final class ShadowTerrainSectionSource {
         int rejected = 0;
         RenderType solidLayer = RenderType.solid();
 
-        for (SectionRenderDispatcher.RenderSection section : viewArea.chunks) {
+        for (ChunkRenderDispatcher.RenderChunk section : viewArea.chunks) {
             if (section == null) {
                 rejected++;
                 continue;
             }
             scanned++;
-            SectionRenderDispatcher.CompiledSection compiled = section.getCompiled();
+            ChunkRenderDispatcher.CompiledChunk compiled = section.getCompiledChunk();
             if (compiled == null || compiled.hasNoRenderableLayers() || compiled.isEmpty(solidLayer)) {
                 rejected++;
                 continue;
