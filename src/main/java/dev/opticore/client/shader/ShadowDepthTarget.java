@@ -3,6 +3,8 @@ package dev.opticore.client.shader;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 /**
@@ -87,6 +89,55 @@ public final class ShadowDepthTarget implements AutoCloseable {
             if(scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST); else GL11.glDisable(GL11.GL_SCISSOR_TEST);
         }
     }
+    /**
+     * Binds this depth map to a texture unit and assigns that unit to a sampler
+     * uniform on an already-bound shader program. The returned scope restores
+     * both the previous 2D texture binding and the previously active texture unit.
+     *
+     * <p>The texture uses GL_NONE compare mode, so shaders should declare a
+     * sampler2D and perform their own depth comparison.</p>
+     */
+    public TextureBinding bindForSampling(GlShaderProgram program, String samplerUniform, int textureUnit) {
+        RenderSystem.assertOnRenderThread();
+        ensureOpen();
+        if (program == null) throw new NullPointerException("program");
+        if (samplerUniform == null || samplerUniform.isBlank())
+            throw new IllegalArgumentException("Shadow sampler uniform name is required");
+        int maxUnits = GL11.glGetInteger(GL20.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS);
+        if (textureUnit < 0 || textureUnit >= maxUnits)
+            throw new IllegalArgumentException("Texture unit " + textureUnit + " is outside the supported range 0.." + (maxUnits - 1));
+
+        int previousActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0 + textureUnit);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
+            program.setUniform1i(samplerUniform, textureUnit);
+            return new TextureBinding(previousActive, previousTexture);
+        } catch (RuntimeException | Error failure) {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+            GL13.glActiveTexture(previousActive);
+            throw failure;
+        }
+    }
+
+    public static final class TextureBinding implements AutoCloseable {
+        private final int previousActive;
+        private final int previousTexture;
+        private boolean closed;
+        private TextureBinding(int previousActive, int previousTexture) {
+            this.previousActive = previousActive;
+            this.previousTexture = previousTexture;
+        }
+        @Override public void close() {
+            RenderSystem.assertOnRenderThread();
+            if (closed) return;
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+            GL13.glActiveTexture(previousActive);
+            closed = true;
+        }
+    }
+
     public int textureId(){RenderSystem.assertOnRenderThread();ensureOpen();return depthTexture;}
     public int framebufferId(){RenderSystem.assertOnRenderThread();ensureOpen();return framebuffer;}
     public int width(){return width;}
