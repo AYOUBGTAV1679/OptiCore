@@ -113,8 +113,9 @@ public final class ShadowDepthTarget implements AutoCloseable {
         try {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
             program.setUniform1i(samplerUniform, textureUnit);
-            return new TextureBinding(previousActive, previousTexture);
+            return new TextureBinding(previousActive, previousTexture, textureUnit);
         } catch (RuntimeException | Error failure) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + boundTextureUnit);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
             GL13.glActiveTexture(previousActive);
             throw failure;
@@ -124,10 +125,12 @@ public final class ShadowDepthTarget implements AutoCloseable {
     public static final class TextureBinding implements AutoCloseable {
         private final int previousActive;
         private final int previousTexture;
+        private final int boundTextureUnit;
         private boolean closed;
-        private TextureBinding(int previousActive, int previousTexture) {
+        private TextureBinding(int previousActive, int previousTexture, int boundTextureUnit) {
             this.previousActive = previousActive;
             this.previousTexture = previousTexture;
+            this.boundTextureUnit = boundTextureUnit;
         }
         @Override public void close() {
             RenderSystem.assertOnRenderThread();
