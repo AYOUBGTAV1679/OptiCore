@@ -1,0 +1,5 @@
+{
+  "sources": [
+    { "type": "opticore:ctm_tiles" }
+  ]
+}
