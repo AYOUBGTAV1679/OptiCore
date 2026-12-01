@@ -155,3 +155,9 @@ Dynamic light compiles and is packaged. It has NOT been run in Minecraft.
 - Audit: the shadow primitives are not used anywhere in the game; no shadow uniforms exist. See `docs/SHADOWS-STATUS.md` for the exact blockers.
 - Added tested foundations: `ShadowCasterCulling`, `ShadowQualityPlan`, `ShadowUniforms` (21 checks). No visible shadow exists.
 - Next: needs a human in-game test of CTM/dynamic light/telemetry first; then the first shadow slice would be terrain depth into the shadow target behind a default-off option, with its own visibility pass.
+
+### CI results for the shadow foundations
+| Commit | Run | Result |
+|---|---|---|
+| `4ab8c53` (caster culling, quality plan, shadow uniforms; on top of the other session's atlas-source fix `247fe51`) | 46625343764 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 |
+Two sessions independently reverted the failed stitch-event approach to the reflective atlas source; this session's duplicate revert was discarded (kept locally as `local/my-revert-duplicate`).
