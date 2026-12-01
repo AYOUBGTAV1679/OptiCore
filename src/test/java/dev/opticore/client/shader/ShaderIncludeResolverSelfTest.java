@@ -53,6 +53,15 @@ public final class ShaderIncludeResolverSelfTest {
         check(rooted.successful() && rooted.source().contains("vec3 helper()"),
                 "pack-root shaders include resolves");
 
+        Path nestedProgram = Files.createDirectories(folder.resolve("shaders/program"));
+        Files.writeString(nestedProgram.resolve("composite.fsh"),
+                "#include "../lib/common.glsl"\\nvoid main() {}");
+        Files.writeString(shaders.resolve("common.glsl"), "float parentRelative = 1.0;\\n");
+        ShaderIncludeResolver.Result parentRelative =
+                ShaderIncludeResolver.resolve(folder, false, "shaders/program/composite.fsh");
+        check(parentRelative.successful() && parentRelative.source().contains("parentRelative"),
+                "parent-relative include resolves while remaining inside shaders root");
+
         Files.writeString(folder.resolve("shaders/main.fsh"),
                 "#include \"/lib/common.glsl\" /* shared shader helpers */\nvoid main() {}\n");
         ShaderIncludeResolver.Result optifineRooted =

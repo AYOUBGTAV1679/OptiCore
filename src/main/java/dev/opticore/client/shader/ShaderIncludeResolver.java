@@ -160,24 +160,35 @@ public final class ShaderIncludeResolver {
         }
 
         private static String resolveName(String including, String requested) {
-            if (requested.isBlank() || requested.indexOf('\\') >= 0
-                    || requested.indexOf('\0') >= 0 || requested.matches("^[A-Za-z]:.*")) return null;
+            if (requested.isBlank() || requested.indexOf('\\\\') >= 0
+                    || requested.indexOf('\\0') >= 0 || requested.matches("^[A-Za-z]:.*")) return null;
 
-            // OptiFine-style packs commonly use /lib/name.glsl to address
-            // files from the shaders/ root. Accept exactly one leading slash,
-            // but never allow an absolute filesystem path or a // prefix.
+            // OptiFine packs use both root-relative paths (/lib/...) and
+            // parent-relative paths (../lib/...) from nested shader programs.
+            // Normalize lexically, but never permit a path to leave shaders/.
+            String combined;
             if (requested.startsWith("/")) {
                 if (requested.startsWith("//")) return null;
-                String rooted = "shaders/" + requested.substring(1);
-                return safePackPath(rooted) ? rooted : null;
+                combined = "shaders/" + requested.substring(1);
+            } else if (requested.startsWith("shaders/")) {
+                combined = requested;
+            } else {
+                String parent = including.substring(0, including.lastIndexOf('/') + 1);
+                combined = parent + requested;
             }
-            if (requested.startsWith("shaders/")) {
-                return safePackPath(requested) ? requested : null;
+
+            Deque<String> segments = new ArrayDeque<>();
+            for (String segment : combined.split("/")) {
+                if (segment.isEmpty() || segment.equals(".")) continue;
+                if (segment.equals("..")) {
+                    if (segments.size() <= 1) return null;
+                    segments.removeLast();
+                } else {
+                    segments.addLast(segment);
+                }
             }
-            String parent = including.substring(0, including.lastIndexOf('/') + 1);
-            String relative = parent + requested;
-            if (!safePackPath(relative)) relative = "shaders/" + requested;
-            return safePackPath(relative) ? relative : null;
+            String normalized = String.join("/", segments);
+            return safePackPath(normalized) ? normalized : null;
         }
 
         private void fail(String message) { errors.add(message); }
