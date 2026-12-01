@@ -85,7 +85,6 @@ public final class ShaderIncludeResolver {
             seen.add(name);
             if (depth > 0 && !included.contains(name)) included.add(name);
             String source = new String(bytes, StandardCharsets.UTF_8);
-            // UTF-8 BOMs are not GLSL tokens and can break #version parsing/compilation.
             if (!source.isEmpty() && source.charAt(0) == '\uFEFF') source = source.substring(1);
             StringBuilder output = new StringBuilder(source.length());
             stack.push(name);
@@ -93,7 +92,6 @@ public final class ShaderIncludeResolver {
                 String[] lines = source.split("(?<=\\n)", -1);
                 for (String line : lines) {
                     String body = line.endsWith("\n") ? line.substring(0, line.length() - 1) : line;
-                    // split() retains the carriage return in CRLF files; ignore it for directive matching.
                     if (body.endsWith("\r")) body = body.substring(0, body.length() - 1);
                     Matcher matcher = INCLUDE.matcher(body);
                     if (!matcher.matches()) { output.append(line); continue; }
@@ -154,10 +152,17 @@ public final class ShaderIncludeResolver {
         }
 
         private static String resolveName(String including, String requested) {
-            if (requested.isBlank() || requested.startsWith("/") || requested.indexOf('\\') >= 0
+            if (requested.isBlank() || requested.indexOf('\\') >= 0
                     || requested.indexOf('\0') >= 0 || requested.matches("^[A-Za-z]:.*")) return null;
-            // Shader packs commonly use both paths relative to the including file
-            // and paths rooted at the pack's shaders/ directory.
+
+            // OptiFine-style packs commonly use /lib/name.glsl to address
+            // files from the shaders/ root. Accept exactly one leading slash,
+            // but never allow an absolute filesystem path or a // prefix.
+            if (requested.startsWith("/")) {
+                if (requested.startsWith("//")) return null;
+                String rooted = "shaders/" + requested.substring(1);
+                return safePackPath(rooted) ? rooted : null;
+            }
             if (requested.startsWith("shaders/")) {
                 return safePackPath(requested) ? requested : null;
             }
