@@ -150,3 +150,8 @@ Dynamic light compiles and is packaged. It has NOT been run in Minecraft.
 |---|---|---|
 | `0ea30f0` | 46576304489 | FAILED on all three: HUD used `snapshot.redundancyHashMillis()` but it is a field (compile error) |
 | `af365cb` | 46576645465 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 (tests, Gradle build, packaged-Mixin and JAR-contents checks) |
+
+## Shadows step
+- Audit: the shadow primitives are not used anywhere in the game; no shadow uniforms exist. See `docs/SHADOWS-STATUS.md` for the exact blockers.
+- Added tested foundations: `ShadowCasterCulling`, `ShadowQualityPlan`, `ShadowUniforms` (21 checks). No visible shadow exists.
+- Next: needs a human in-game test of CTM/dynamic light/telemetry first; then the first shadow slice would be terrain depth into the shadow target behind a default-off option, with its own visibility pass.

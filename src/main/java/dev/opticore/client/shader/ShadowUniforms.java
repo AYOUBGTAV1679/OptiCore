@@ -1,0 +1,27 @@
+package dev.opticore.client.shader;
+
+/**
+ * Matrices a shader pack samples shadows with, under the names shader packs use
+ * (shadowModelView, shadowProjection, and their inverses). Column-major, ready for glUniformMatrix4fv.
+ * Pure math; binding them to programs is a separate step that does not exist yet.
+ */
+public record ShadowUniforms(float[] shadowModelView, float[] shadowProjection,
+                             float[] shadowModelViewInverse, float[] shadowProjectionInverse) {
+    public ShadowUniforms {
+        shadowModelView = shadowModelView.clone();
+        shadowProjection = shadowProjection.clone();
+        shadowModelViewInverse = shadowModelViewInverse.clone();
+        shadowProjectionInverse = shadowProjectionInverse.clone();
+    }
+
+    public static ShadowUniforms from(DirectionalShadowCamera.Camera camera) {
+        float[] view = camera.viewMatrix();
+        float[] projection = camera.projectionMatrix();
+        return new ShadowUniforms(view, projection, Matrix4Inverse.invert(view), Matrix4Inverse.invert(projection));
+    }
+
+    @Override public float[] shadowModelView() { return shadowModelView.clone(); }
+    @Override public float[] shadowProjection() { return shadowProjection.clone(); }
+    @Override public float[] shadowModelViewInverse() { return shadowModelViewInverse.clone(); }
+    @Override public float[] shadowProjectionInverse() { return shadowProjectionInverse.clone(); }
+}
