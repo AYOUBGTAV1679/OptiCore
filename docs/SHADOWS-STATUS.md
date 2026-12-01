@@ -31,3 +31,11 @@ sampler (`shadowModelView`, `shadowProjection`, `shadowtex0`, ...) is bound to a
 ## NOT verified
 Everything that touches the GPU: depth-target creation on real drivers, GL state restoration, frame cost, and visual correctness.
 No performance claim is made.
+
+
+## Terrain caster discovery slice (in progress)
+- A client accessor now exposes the active `LevelRenderer.viewArea` without reflection.
+- `ShadowTerrainSectionSource` enumerates the complete loaded `ViewArea.chunks` grid, not only the player's `visibleSections`.
+- Candidate sections are filtered to compiled opaque-solid geometry, culled conservatively against the directional shadow volume, and bounded to 8,192 sections. The result reports truncation rather than silently claiming complete coverage.
+- This is the terrain-caster discovery stage only. It does **not** draw the candidates into the depth target. A depth-only chunk shader, correct section-origin transform, and verified GL/render-layer state integration remain required before shadows can be enabled.
+- API audit references: Forge 1.20.1 `LevelRenderer.viewArea` is private; `ViewArea.chunks` is public; `RenderSection.getBoundingBox()`, `getBuffer(RenderType)`, and `getCompiled()` are public; `CompiledSection.isEmpty(RenderType)` is public.

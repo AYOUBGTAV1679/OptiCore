@@ -11,6 +11,7 @@
     "RebuildTaskRegionAccessor",
     "ChunkRebuildCaptureMixin",
     "RenderChunkRegionAccessor",
+    "LevelRendererViewAreaAccessor",
     "LevelRendererDynamicLightMixin"
   ],
   "injectors": {
