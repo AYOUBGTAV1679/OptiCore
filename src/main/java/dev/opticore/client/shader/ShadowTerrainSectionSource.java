@@ -23,7 +23,15 @@ public final class ShadowTerrainSectionSource {
     public static final int MAX_CANDIDATE_SECTIONS = 8192;
 
     public record Candidate(ChunkRenderDispatcher.RenderChunk section,
-                            VertexBuffer solidBuffer, AABB bounds, double distanceSquared) {}
+                            VertexBuffer solidBuffer, List<VertexBuffer> casterBuffers,
+                            AABB bounds, double distanceSquared) {
+        public Candidate {
+            casterBuffers = List.copyOf(casterBuffers);
+            if (solidBuffer == null || casterBuffers.isEmpty() || !casterBuffers.contains(solidBuffer)) {
+                throw new IllegalArgumentException("A terrain shadow candidate must contain its primary caster buffer");
+            }
+        }
+    }
 
     public record Snapshot(List<Candidate> candidates, int scannedSections,
                            int rejectedSections, boolean truncated) {
@@ -51,7 +59,10 @@ public final class ShadowTerrainSectionSource {
         List<Candidate> candidates = new ArrayList<>();
         int scanned = 0;
         int rejected = 0;
-        RenderType solidLayer = RenderType.solid();
+        // Keep the vanilla terrain layers that can contribute opaque or alpha-tested
+        // silhouettes. Translucent geometry is deliberately excluded from this depth pass.
+        List<RenderType> casterLayers = List.of(
+                RenderType.solid(), RenderType.cutoutMipped(), RenderType.cutout());
 
         for (ChunkRenderDispatcher.RenderChunk section : viewArea.chunks) {
             if (section == null) {
@@ -60,16 +71,26 @@ public final class ShadowTerrainSectionSource {
             }
             scanned++;
             ChunkRenderDispatcher.CompiledChunk compiled = section.getCompiledChunk();
-            if (compiled == null || compiled.hasNoRenderableLayers() || compiled.isEmpty(solidLayer)) {
+            if (compiled == null || compiled.hasNoRenderableLayers()) {
                 rejected++;
                 continue;
             }
 
-            VertexBuffer buffer = section.getBuffer(solidLayer);
-            if (buffer == null || buffer.isInvalid()) {
+            List<VertexBuffer> casterBuffers = new ArrayList<>(casterLayers.size());
+            for (RenderType layer : casterLayers) {
+                if (compiled.isEmpty(layer)) continue;
+                VertexBuffer layerBuffer = section.getBuffer(layer);
+                if (layerBuffer != null && !layerBuffer.isInvalid()) {
+                    casterBuffers.add(layerBuffer);
+                }
+            }
+            if (casterBuffers.isEmpty()) {
                 rejected++;
                 continue;
             }
+            // Preserve the old solidBuffer accessor for existing callers. When a
+            // section has only cutout geometry, its first valid caster buffer is primary.
+            VertexBuffer buffer = casterBuffers.get(0);
 
             AABB bounds = section.getBoundingBox();
             if (!ShadowCasterCulling.mayCastShadow(shadowCamera, halfExtent, near, far,
@@ -82,7 +103,8 @@ public final class ShadowTerrainSectionSource {
             double dx = bounds.getCenter().x - shadowCamera.centerX();
             double dy = bounds.getCenter().y - shadowCamera.centerY();
             double dz = bounds.getCenter().z - shadowCamera.centerZ();
-            candidates.add(new Candidate(section, buffer, bounds, dx * dx + dy * dy + dz * dz));
+            candidates.add(new Candidate(section, buffer, casterBuffers, bounds,
+                    dx * dx + dy * dy + dz * dz));
         }
 
         candidates.sort(Comparator.comparingDouble(Candidate::distanceSquared));
