@@ -115,6 +115,7 @@ public final class ShadowDepthTarget implements AutoCloseable {
             program.setUniform1i(samplerUniform, textureUnit);
             return new TextureBinding(previousActive, previousTexture, textureUnit);
         } catch (RuntimeException | Error failure) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + textureUnit);
             GL13.glActiveTexture(GL13.GL_TEXTURE0 + boundTextureUnit);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
             GL13.glActiveTexture(previousActive);
