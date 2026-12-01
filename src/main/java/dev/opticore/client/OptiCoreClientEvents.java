@@ -180,7 +180,7 @@ public final class OptiCoreClientEvents {
             event.getGuiGraphics().drawString(mc.font,
                     Component.translatable("hud.opticore.rebuild_redundancy", redundancy.observed(),
                             redundancy.identical(), String.format(java.util.Locale.ROOT, "%.1f", redundancy.identicalRatio() * 100.0),
-                            redundancy.changed(), snapshot.redundancyHashMillis()),
+                            redundancy.changed(), snapshot.redundancyHashMillis),
                     6, y + 48, 0xB8E6FF, true);
             String passDiagnostic = ShaderWorldPassPrototype.lastFailure();
             if (passDiagnostic.length() > 110) passDiagnostic = passDiagnostic.substring(0, 107) + "...";
