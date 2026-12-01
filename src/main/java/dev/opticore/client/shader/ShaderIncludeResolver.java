@@ -100,9 +100,17 @@ public final class ShaderIncludeResolver {
                         fail("Unsafe include reference in " + name + ": " + matcher.group(1));
                         output.append('\n');
                     } else {
-                        output.append(expand(target, depth + 1));
-                        if (!line.endsWith("\n") && output.length() > 0
-                                && output.charAt(output.length() - 1) != '\n') output.append('\n');
+                        String expanded = expand(target, depth + 1);
+                        output.append(expanded);
+                        // Preserve the include directive's line ending. In particular, an
+                        // included file without a trailing newline must not merge its final
+                        // token with the source line that follows the directive.
+                        String lineEnding = line.endsWith("\r\n") ? "\r\n"
+                                : line.endsWith("\n") ? "\n" : "";
+                        if (!lineEnding.isEmpty() && output.length() > 0
+                                && output.charAt(output.length() - 1) != '\n') {
+                            output.append(lineEnding);
+                        }
                     }
                     if (truncated) break;
                 }

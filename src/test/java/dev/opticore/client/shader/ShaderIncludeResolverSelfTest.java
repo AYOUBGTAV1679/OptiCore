@@ -35,6 +35,17 @@ public final class ShaderIncludeResolverSelfTest {
         check(crlf.successful() && crlf.source().contains("vec3 helper()"),
                 "CRLF include directive resolves");
 
+        // The included file intentionally has no final newline. The directive's
+        // own newline must still separate it from the following GLSL statement.
+        Files.writeString(shaders.resolve("common.glsl"), "float noFinalNewline = 1.0;");
+        Files.writeString(folder.resolve("shaders/main.fsh"),
+                "#include "lib/common.glsl"\\nvoid main() {}");
+        ShaderIncludeResolver.Result missingFinalNewline =
+                ShaderIncludeResolver.resolve(folder, false, "shaders/main.fsh");
+        check(missingFinalNewline.successful()
+                        && missingFinalNewline.source().contains("float noFinalNewline = 1.0;\\nvoid main()"),
+                "include directive newline is preserved when included file has no final newline");
+
         Files.writeString(folder.resolve("shaders/main.fsh"),
                 "#include \"shaders/lib/common.glsl\"\nvoid main() {}\n");
         ShaderIncludeResolver.Result rooted =
