@@ -118,8 +118,6 @@ public final class SceneUniformBinder {
             program.setUniform1i("skyLightLevel", environment.skyLight());
         }
     }
-}
-
     /**
      * Uploads the four OptiFine-style directional-shadow matrix uniforms to the
      * currently bound program. Missing uniforms are harmless for packs that do
@@ -146,3 +144,4 @@ public final class SceneUniformBinder {
             program.setUniformMatrix4("shadowProjectionInverse", projectionInverse);
         }
     }
+}
