@@ -8,10 +8,23 @@ package dev.opticore.client.shader;
 public record ShadowUniforms(float[] shadowModelView, float[] shadowProjection,
                              float[] shadowModelViewInverse, float[] shadowProjectionInverse) {
     public ShadowUniforms {
-        shadowModelView = shadowModelView.clone();
-        shadowProjection = shadowProjection.clone();
-        shadowModelViewInverse = shadowModelViewInverse.clone();
-        shadowProjectionInverse = shadowProjectionInverse.clone();
+        shadowModelView = copyMatrix(shadowModelView, "shadowModelView");
+        shadowProjection = copyMatrix(shadowProjection, "shadowProjection");
+        shadowModelViewInverse = copyMatrix(shadowModelViewInverse, "shadowModelViewInverse");
+        shadowProjectionInverse = copyMatrix(shadowProjectionInverse, "shadowProjectionInverse");
+    }
+
+    private static float[] copyMatrix(float[] matrix, String name) {
+        if (matrix == null || matrix.length != 16) {
+            throw new IllegalArgumentException(name + " must contain 16 values");
+        }
+        float[] copy = matrix.clone();
+        for (float value : copy) {
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException(name + " contains a non-finite value");
+            }
+        }
+        return copy;
     }
 
     public static ShadowUniforms from(DirectionalShadowCamera.Camera camera) {
