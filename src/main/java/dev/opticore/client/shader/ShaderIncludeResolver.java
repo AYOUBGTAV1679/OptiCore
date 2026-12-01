@@ -160,8 +160,8 @@ public final class ShaderIncludeResolver {
         }
 
         private static String resolveName(String including, String requested) {
-            if (requested.isBlank() || requested.indexOf('\\\\') >= 0
-                    || requested.indexOf('\\0') >= 0 || requested.matches("^[A-Za-z]:.*")) return null;
+            if (requested.isBlank() || requested.indexOf((char) 92) >= 0
+                    || requested.indexOf((char) 0) >= 0 || requested.matches("^[A-Za-z]:.*")) return null;
 
             // OptiFine packs use both root-relative paths (/lib/...) and
             // parent-relative paths (../lib/...) from nested shader programs.

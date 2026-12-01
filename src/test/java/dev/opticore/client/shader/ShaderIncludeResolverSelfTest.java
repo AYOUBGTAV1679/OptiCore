@@ -55,8 +55,8 @@ public final class ShaderIncludeResolverSelfTest {
 
         Path nestedProgram = Files.createDirectories(folder.resolve("shaders/program"));
         Files.writeString(nestedProgram.resolve("composite.fsh"),
-                "#include "../lib/common.glsl"\\nvoid main() {}");
-        Files.writeString(shaders.resolve("common.glsl"), "float parentRelative = 1.0;\\n");
+                "#include \"../lib/common.glsl\"\nvoid main() {}\n");
+        Files.writeString(shaders.resolve("common.glsl"), "float parentRelative = 1.0;\n");
         ShaderIncludeResolver.Result parentRelative =
                 ShaderIncludeResolver.resolve(folder, false, "shaders/program/composite.fsh");
         check(parentRelative.successful() && parentRelative.source().contains("parentRelative"),
