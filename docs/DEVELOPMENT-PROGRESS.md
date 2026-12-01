@@ -144,3 +144,9 @@ Dynamic light compiles and is packaged. It has NOT been run in Minecraft.
 ## Mesh cache step: measurement first
 - No mesh reuse was enabled (the gate in `docs/RENDERER-CACHE-LIFECYCLE.md` is unchanged). Added observation-only rebuild-redundancy telemetry (`ContentHash64`, `RebuildRedundancyTracker`, HUD line). Details and limits: `docs/MESH-REDUNDANCY-TELEMETRY.md`.
 - Next for the cache: play-test the telemetry, then design a complete input fingerprint; only if the identical share is high and the fingerprint is cheap, prototype a reuse path with a vanilla fallback.
+
+### CI results for the mesh-redundancy telemetry
+| Commit | Run | Result |
+|---|---|---|
+| `0ea30f0` | 46576304489 | FAILED on all three: HUD used `snapshot.redundancyHashMillis()` but it is a field (compile error) |
+| `af365cb` | 46576645465 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 (tests, Gradle build, packaged-Mixin and JAR-contents checks) |
