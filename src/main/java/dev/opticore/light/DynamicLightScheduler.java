@@ -20,8 +20,9 @@ import java.util.Map;
  *  - A source that stays in the same block cell with the same level causes no work.
  *  - All methods are synchronized; intended callers are the client thread and, optionally, one worker.
  *
- * NOT done here: reading held items/entities, and feeding the result into chunk meshing or lightmaps.
- * Nothing in the game calls this class yet.
+ * The client adapter reads held/dropped items and supported entities, then the LevelRenderer mixin
+ * consumes the immutable snapshot during vanilla packed-light sampling. This remains a visual client-side
+ * approximation: it does not modify saved/server block-light data and still requires live-client validation.
  */
 public final class DynamicLightScheduler {
     public static final int MAX_LEVEL = 15;
