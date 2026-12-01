@@ -26,7 +26,7 @@ public final class ShaderIncludeResolver {
     private static final int MAX_SOURCE_BYTES = 512 * 1024;
     private static final int MAX_TOTAL_BYTES = 4 * 1024 * 1024;
     private static final Pattern INCLUDE = Pattern.compile(
-            "^[ \\t]*#[ \\t]*include[ \\t]+[<\\\"]([^>\\\"]+)[>\\\"][ \\t]*(?://.*)?$");
+            "^[ \\t]*#[ \\t]*include[ \\t]+[<\\\"]([^>\\\"]+)[>\\\"][ \\t]*(?:(?://.*)|(?:/\\*.*?\\*/))?$");
     private ShaderIncludeResolver() {}
 
     public record Result(String source, List<String> includedFiles, List<String> errors,

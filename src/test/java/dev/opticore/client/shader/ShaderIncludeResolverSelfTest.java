@@ -43,7 +43,7 @@ public final class ShaderIncludeResolverSelfTest {
                 "pack-root shaders include resolves");
 
         Files.writeString(folder.resolve("shaders/main.fsh"),
-                "#include \"/lib/common.glsl\"\nvoid main() {}\n");
+                "#include \"/lib/common.glsl\" /* shared shader helpers */\nvoid main() {}\n");
         ShaderIncludeResolver.Result optifineRooted =
                 ShaderIncludeResolver.resolve(folder, false, "shaders/main.fsh");
         check(optifineRooted.successful() && optifineRooted.source().contains("vec3 helper()")
