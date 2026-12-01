@@ -104,19 +104,27 @@ public final class DynamicLightController {
     }
 
     private static void reset(LevelRenderer renderer) {
-        if (trackedLevel == null && ACTIVE_SOURCE_IDS.isEmpty() && SCHEDULER.pendingSections() == 0) return;
-        SCHEDULER.clear();
+        ClientLevel current = Minecraft.getInstance().level;
+        if (trackedLevel == null && ACTIVE_SOURCE_IDS.isEmpty()
+                && SCHEDULER.sourceCount() == 0 && SCHEDULER.pendingSections() == 0) return;
+
         ACTIVE_SOURCE_IDS.clear();
         trackedLevel = null;
         ticksUntilScan = 0;
-        if (renderer != null) {
-            ClientLevel current = Minecraft.getInstance().level;
-            for (long section : SCHEDULER.drainDirtySections(
-                    dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get())) {
-                markSectionDirty(renderer, current, section);
-            }
-        } else {
-            SCHEDULER.drainDirtySections(Integer.MAX_VALUE);
+
+        // Once the client world is gone, its renderer/sections are gone too: discard queued
+        // invalidations instead of asking a stale LevelRenderer to rebuild sections from it.
+        if (current == null || renderer == null) {
+            SCHEDULER.reset();
+            return;
+        }
+
+        // When the feature is merely disabled in a still-loaded world, remove the sources and
+        // invalidate their old influence regions gradually so no stale light remains.
+        SCHEDULER.clear();
+        for (long section : SCHEDULER.drainDirtySections(
+                dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get())) {
+            markSectionDirty(renderer, current, section);
         }
     }
 
