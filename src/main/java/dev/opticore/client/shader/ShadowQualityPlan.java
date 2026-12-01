@@ -16,7 +16,7 @@ public final class ShadowQualityPlan {
     public static final double BLOCKY_TEXEL_LIMIT = 0.5;
 
     public record Plan(int resolution, double halfExtent, double near, double far, double worldUnitsPerTexel,
-                       long estimatedDepthBytes, boolean degraded, List<String> notes) {
+                       long estimatedDepthBytes, boolean degraded, boolean enabled, List<String> notes) {
         public Plan { notes = List.copyOf(notes); }
     }
 
@@ -36,8 +36,11 @@ public final class ShadowQualityPlan {
 
         int resolution = Math.max(MIN_RESOLUTION, Math.min(MAX_RESOLUTION, floorPowerOfTwo(Math.max(1, requestedResolution))));
         if (resolution != requestedResolution) notes.add("Resolution adjusted from " + requestedResolution + " to " + resolution + ".");
-        if (maxTextureSize > 0 && resolution > maxTextureSize) {
-            int limited = Math.max(MIN_RESOLUTION, floorPowerOfTwo(maxTextureSize));
+        boolean textureSizeSupported = maxTextureSize <= 0 || maxTextureSize >= MIN_RESOLUTION;
+        if (!textureSizeSupported) {
+            notes.add("Maximum texture size (" + maxTextureSize + ") is below the minimum shadow resolution; shadows are disabled.");
+        } else if (maxTextureSize > 0 && resolution > maxTextureSize) {
+            int limited = floorPowerOfTwo(maxTextureSize);
             notes.add("Resolution limited to " + limited + " by the maximum texture size (" + maxTextureSize + ").");
             resolution = limited;
             degraded = true;
@@ -49,8 +52,13 @@ public final class ShadowQualityPlan {
         if (degraded && depthBytes(resolution) <= memoryBudgetBytes) {
             notes.add("Resolution reduced to " + resolution + " to fit the memory budget.");
         }
-        if (depthBytes(resolution) > memoryBudgetBytes) {
-            notes.add("Even the minimum resolution exceeds the memory budget; shadows should stay disabled.");
+        boolean memorySupported = memoryBudgetBytes >= depthBytes(resolution);
+        if (!memorySupported) {
+            notes.add("Even the minimum resolution exceeds the memory budget; shadows are disabled.");
+        }
+        boolean enabled = textureSizeSupported && memorySupported;
+        if (!enabled) {
+            return new Plan(0, 0.0, 0.0, 0.0, 0.0, 0L, true, false, notes);
         }
 
         double distance = Double.isFinite(requestedDistance) ? requestedDistance : MIN_DISTANCE;
@@ -63,7 +71,7 @@ public final class ShadowQualityPlan {
         double texel = 2.0 * halfExtent / resolution;
         if (texel > BLOCKY_TEXEL_LIMIT) notes.add("Each shadow texel covers " + String.format(java.util.Locale.ROOT, "%.2f", texel)
                 + " blocks; shadows will look blocky. Reduce the distance or raise the resolution.");
-        return new Plan(resolution, halfExtent, near, far, texel, depthBytes(resolution), degraded, notes);
+        return new Plan(resolution, halfExtent, near, far, texel, depthBytes(resolution), degraded, true, notes);
     }
 
     public static long depthBytes(int resolution) {

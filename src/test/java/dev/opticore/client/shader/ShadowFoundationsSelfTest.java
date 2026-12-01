@@ -73,8 +73,13 @@ public final class ShadowFoundationsSelfTest {
         var tight = ShadowQualityPlan.plan(4096, 64, 16384, 8L << 20, 384);
         check("memory budget lowers the resolution until it fits", tight.resolution() == 1024 && tight.estimatedDepthBytes() <= 8L << 20 && tight.degraded());
         var impossible = ShadowQualityPlan.plan(4096, 64, 16384, 1000, 384);
-        check("impossible budget reports it", impossible.resolution() == ShadowQualityPlan.MIN_RESOLUTION
-                && impossible.notes().stream().anyMatch(n -> n.contains("memory budget")));
+        check("impossible budget disables shadows instead of returning an allocatable target",
+                !impossible.enabled() && impossible.resolution() == 0 && impossible.estimatedDepthBytes() == 0
+                        && impossible.notes().stream().anyMatch(n -> n.contains("memory budget")));
+        var undersizedTexture = ShadowQualityPlan.plan(1024, 64, 128, 1L << 30, 384);
+        check("hardware texture limits below the minimum disable shadows",
+                !undersizedTexture.enabled() && undersizedTexture.resolution() == 0
+                        && undersizedTexture.notes().stream().anyMatch(n -> n.contains("Maximum texture size")));
         check("distance is clamped to the supported range", ShadowQualityPlan.plan(1024, 5, 4096, 1L << 30, 384).halfExtent() == 16
                 && ShadowQualityPlan.plan(1024, 99999, 4096, 1L << 30, 384).halfExtent() == 512 && ShadowQualityPlan.plan(1024, Double.NaN, 4096, 1L << 30, 384).halfExtent() == 16);
         check("blocky shadows are called out", ShadowQualityPlan.plan(256, 512, 4096, 1L << 30, 384).notes().stream().anyMatch(n -> n.contains("blocky")));
