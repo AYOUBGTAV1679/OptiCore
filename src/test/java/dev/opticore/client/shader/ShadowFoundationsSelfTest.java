@@ -99,6 +99,23 @@ public final class ShadowFoundationsSelfTest {
         check("a point one half-extent to the side lands on the map edge", Math.abs(edge[0] - 1.0f) < 1e-4);
         float[] a = u.shadowModelView(); a[0] = 99f;
         check("accessors return copies", u.shadowModelView()[0] != 99f);
+        boolean rejectsBadShadowMatrices = false;
+        try {
+            new ShadowUniforms(new float[15], new float[16], new float[16], new float[16]);
+        } catch (IllegalArgumentException expected) {
+            rejectsBadShadowMatrices = true;
+        }
+        check("shadow uniforms reject matrices with the wrong size", rejectsBadShadowMatrices);
+        boolean rejectsNonFiniteShadowMatrices = false;
+        float[] invalidShadowMatrix = ShadowCameraMatrices.identity();
+        invalidShadowMatrix[7] = Float.NaN;
+        try {
+            new ShadowUniforms(invalidShadowMatrix, ShadowCameraMatrices.identity(),
+                    ShadowCameraMatrices.identity(), ShadowCameraMatrices.identity());
+        } catch (IllegalArgumentException expected) {
+            rejectsNonFiniteShadowMatrices = true;
+        }
+        check("shadow uniforms reject non-finite matrix values", rejectsNonFiniteShadowMatrices);
 
         System.out.println("ShadowFoundationsSelfTest: " + passed + " checks passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
