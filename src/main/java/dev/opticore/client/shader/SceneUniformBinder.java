@@ -23,10 +23,21 @@ public final class SceneUniformBinder {
     public static GlShaderProgram.Binding bindAndUpload(GlShaderProgram program,
             SceneUniformSnapshot scene, SceneEnvironmentSnapshot environment,
             DirectionalSunSnapshot sun) {
+        return bindAndUpload(program, scene, environment, sun, null);
+    }
+
+    /**
+     * Binds a program and uploads scene data plus optional directional-shadow matrices.
+     * Shadow uniforms are omitted when no completed shadow pass is available.
+     */
+    public static GlShaderProgram.Binding bindAndUpload(GlShaderProgram program,
+            SceneUniformSnapshot scene, SceneEnvironmentSnapshot environment,
+            DirectionalSunSnapshot sun, ShadowUniforms shadows) {
         if (program == null) throw new NullPointerException("program");
         GlShaderProgram.Binding binding = program.bindScoped();
         try {
             uploadCommon(program, scene, environment, sun);
+            if (shadows != null) uploadShadow(program, shadows);
             return binding;
         } catch (RuntimeException | Error failure) {
             try {
@@ -108,3 +119,30 @@ public final class SceneUniformBinder {
         }
     }
 }
+
+    /**
+     * Uploads the four OptiFine-style directional-shadow matrix uniforms to the
+     * currently bound program. Missing uniforms are harmless for packs that do
+     * not consume shadows; callers must only pass matrices from a valid shadow camera.
+     */
+    public static void uploadShadow(GlShaderProgram program, ShadowUniforms shadows) {
+        if (program == null) throw new NullPointerException("program");
+        if (shadows == null) throw new NullPointerException("shadows");
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer modelView = stack.mallocFloat(16);
+            modelView.put(shadows.shadowModelView()).flip();
+            program.setUniformMatrix4("shadowModelView", modelView);
+
+            FloatBuffer projection = stack.mallocFloat(16);
+            projection.put(shadows.shadowProjection()).flip();
+            program.setUniformMatrix4("shadowProjection", projection);
+
+            FloatBuffer modelViewInverse = stack.mallocFloat(16);
+            modelViewInverse.put(shadows.shadowModelViewInverse()).flip();
+            program.setUniformMatrix4("shadowModelViewInverse", modelViewInverse);
+
+            FloatBuffer projectionInverse = stack.mallocFloat(16);
+            projectionInverse.put(shadows.shadowProjectionInverse()).flip();
+            program.setUniformMatrix4("shadowProjectionInverse", projectionInverse);
+        }
+    }
