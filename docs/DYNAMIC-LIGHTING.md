@@ -4,31 +4,40 @@ Implementation is split between a Minecraft-independent core (`dev.opticore.ligh
 (`DynamicLightController`, `LevelRendererDynamicLightMixin`). Feature is OFF by default (`experimentalDynamicLights`).
 
 ## Flow
-1. `DynamicLightController.tick` (client tick): every `dynamicLightScanIntervalTicks` it scans `level.entitiesForRendering()`.
-   Sources: main/off-hand and dropped items whose block has `getLightEmission() > 0`, burning entities (15), Blazes (10).
-2. `DynamicLightScheduler` keeps a bounded source set (`dynamicLightMaxSources`), marks the affected 16^3 sections when a source changes
-   block cell or level, and publishes an immutable lock-free `DynamicLightSnapshot`.
-3. Each tick at most `dynamicLightRebuildBudget` sections go to `LevelRenderer.setSectionDirty(sectionX, sectionY, sectionZ)`.
-4. `LevelRendererDynamicLightMixin` hooks the RETURN of both `LevelRenderer.getLightColor` overloads and raises only the block-light nibble
-   from the snapshot. It reads no config and no singletons, and returns immediately when no source is active.
+1. `DynamicLightController.tick` (client tick) periodically scans `level.entitiesForRendering()`.
+   Sources: main/off-hand and dropped items whose block has `getLightEmission() > 0`, burning entities (15), and Blazes (10).
+2. Candidate sources are filtered to the controller's 48-block influence range and passed through
+   `DynamicLightSelector.select(...)`, which ranks by brightness/distance and avoids multiple entries for one entity.
+   The selected set is bounded by `dynamicLightMaxSources` (default 64).
+3. `DynamicLightScheduler` marks affected 16^3 sections when a source changes block cell or level and publishes an immutable,
+   lock-free `DynamicLightSnapshot`.
+4. Each tick at most `dynamicLightRebuildBudget` sections (default 4) go to
+   `LevelRenderer.setSectionDirty(sectionX, sectionY, sectionZ)`.
+5. `LevelRendererDynamicLightMixin` hooks the RETURN of both `LevelRenderer.getLightColor` overloads and raises only the
+   block-light nibble from the snapshot. The hot path reads no config and no singletons, and returns immediately when no source is active.
 
-## Fixes made while reviewing this code (all found by reading it / by CI)
-- CI failed on Forge 47.0.0, 47.2.0 and 47.4.29 (run 46502445835): `setSectionDirty(int, int, int, boolean)` is not callable. Replaced by the public
-  3-argument overload, and the section coordinates are no longer multiplied by 16 (the old call would also have targeted the wrong sections).
+## Fixes made while reviewing this code
+- CI failed on Forge 47.0.0, 47.2.0 and 47.4.29 (run 46502445835): `setSectionDirty(int, int, int, boolean)` is not callable.
+  Replaced by the public 3-argument overload, and section coordinates are passed as section coordinates (not multiplied by 16).
 - Sections outside the level's height range are skipped (the renderer's view area would wrap them onto unrelated sections).
-- `lightAt` was `synchronized` and was called for every light sample from several chunk-compile threads; it now reads an immutable snapshot with no locking.
-- The Mixin targeted only the 2-argument `getLightColor`; chunk meshing most likely uses the 3-argument form. Both are hooked now.
-  The injectors are optional (`require = 0`) so a missing target cannot stop the game from starting.
-- The hot path no longer calls `OptiCoreConfig.get()` / `Minecraft.getInstance()` per light sample.
+- `lightAt` reads an immutable snapshot without locking; it is called frequently from chunk-compile threads.
+- Both 2-argument and 3-argument `getLightColor` overloads are hooked; injectors are optional (`require = 0`) so a missing target
+  cannot stop the game from starting.
+- The hot path does not call `OptiCoreConfig.get()` or `Minecraft.getInstance()` per light sample.
+- Controller selection now uses `DynamicLightSelector`; the earlier note that it was not wired in is obsolete.
 
 ## Verified
-- Standalone tests: 51 checks (`DynamicLightSchedulerSelfTest`, `DynamicLightSnapshotSelfTest`) including a comparison of the snapshot against an independently written reference on 24,000 random queries, snapshot immutability, bounded selection, and a concurrency stress run.
-- Static checks: `scripts/check-mixin-config.py` (descriptors, optional injectors, fast path before any work, only the block-light nibble is touched, no `<< 4` on section coordinates).
-- CI compile and JAR content: see the run links in `docs/DEVELOPMENT-PROGRESS.md`.
+- Standalone tests: scheduler/snapshot tests include comparison against an independently written reference on 24,000 random queries,
+  snapshot immutability, bounded selection, selector ranking, deterministic selection, and concurrency stress.
+- Static checks: `scripts/check-mixin-config.py` checks descriptors, optional injectors, fast-path ordering, block-light nibble handling,
+  and section-coordinate usage.
+- Forge CI run #1273 succeeded on 47.0.0, 47.2.0 and 47.4.29 and produced JAR/release ZIP artifacts.
+  Run #1274 is a documentation-only follow-up; check its final status in Actions.
 
 ## NOT verified
-- Any in-game behaviour: whether the Mixin applies, whether terrain brightens around a held torch, whether rebuilds keep up, frame-time cost, rebuild spikes with many moving lights. No performance claim is made.
-- Which `getLightColor` overload chunk meshing really calls in the shipped game (both are hooked because this was not confirmed).
-- Entities themselves (item entities, mobs) are not brightened: their light comes from `EntityRenderer.getBlockLightLevel`, which is not hooked.
-- Source ranking: `DynamicLightSelector` (distance filter, brightness/distance ranking, one source per entity) exists and is tested but the controller does not use it yet, so far-away light holders can fill the source cap.
-- Shader-pack and other-mod interaction.
+- No live in-game behaviour has been confirmed: Mixin application, visible terrain brightening around held/dropped torches,
+  source movement/removal, rebuild responsiveness, frame-time cost, or spikes with many moving lights.
+- Which `getLightColor` overload chunk meshing actually calls in the shipped client has not been confirmed (both are hooked defensively).
+- Item and mob models themselves are not brightened: their entity-render light path (`EntityRenderer.getBlockLightLevel`) is not hooked.
+- Shader-pack and other-mod interaction is not verified.
+- No performance claim is made. Keep the option disabled by default until a live client test passes.
