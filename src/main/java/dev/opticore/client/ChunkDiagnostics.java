@@ -33,7 +33,7 @@ public final class ChunkDiagnostics {
                 dispatcher.getFreeBufferCount(), dispatcher.getStats(), ChunkRenderCache.cache().stats(),
                 ChunkRenderCache.cache().currentBytes(), ChunkRenderCache.cache().maxBytes(),
                 ChunkMeshCapture.observedBufferCount(), ChunkMeshCapture.copiedBytes(),
-                ChunkMeshCapture.skippedCount());
+                ChunkMeshCapture.skippedCount(), ChunkMeshCapture.redundancyStats(), ChunkMeshCapture.hashMillis());
     }
 
     public static Snapshot snapshot() {
@@ -42,7 +42,8 @@ public final class ChunkDiagnostics {
 
     public static final class Snapshot {
         private static final Snapshot EMPTY = new Snapshot(0, 0, 0, "Unavailable",
-                new dev.opticore.cache.SmartChunkCache.Stats(0, 0, 0, 0, 0, 0), 0, 0, 0, 0, 0);
+                new dev.opticore.cache.SmartChunkCache.Stats(0, 0, 0, 0, 0, 0), 0, 0, 0, 0, 0,
+                new dev.opticore.cache.RebuildRedundancyTracker.Stats(0, 0, 0, 0, 0), 0);
         public final int queuedBuilds;
         public final int pendingUploads;
         public final int freeBuffers;
@@ -53,10 +54,13 @@ public final class ChunkDiagnostics {
         public final long observedMeshBuffers;
         public final long copiedMeshBytes;
         public final long skippedMeshBuffers;
+        public final dev.opticore.cache.RebuildRedundancyTracker.Stats redundancy;
+        public final long redundancyHashMillis;
 
         private Snapshot(int queuedBuilds, int pendingUploads, int freeBuffers, String dispatcherStats,
                          dev.opticore.cache.SmartChunkCache.Stats cacheStats, long cacheBytes, long cacheBudgetBytes,
-                         long observedMeshBuffers, long copiedMeshBytes, long skippedMeshBuffers) {
+                         long observedMeshBuffers, long copiedMeshBytes, long skippedMeshBuffers,
+                         dev.opticore.cache.RebuildRedundancyTracker.Stats redundancy, long redundancyHashMillis) {
             this.queuedBuilds = queuedBuilds;
             this.pendingUploads = pendingUploads;
             this.freeBuffers = freeBuffers;
@@ -67,6 +71,8 @@ public final class ChunkDiagnostics {
             this.observedMeshBuffers = observedMeshBuffers;
             this.copiedMeshBytes = copiedMeshBytes;
             this.skippedMeshBuffers = skippedMeshBuffers;
+            this.redundancy = redundancy;
+            this.redundancyHashMillis = redundancyHashMillis;
         }
     }
 }

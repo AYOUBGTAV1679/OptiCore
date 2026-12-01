@@ -48,3 +48,6 @@ when an edit lies on a chunk border. It uses arithmetic compatible with negative
 world coordinates (`>> 4` and `& 15`) and returns an immutable list. The
 Minecraft-facing cache owner applies those coordinates to the current dimension.
 This keeps coordinate math testable with the standalone JDK test suite.
+
+## Measurement before reuse
+See `docs/MESH-REDUNDANCY-TELEMETRY.md`: an observation-only tracker now measures how often a section rebuild reproduces its previous output. It does not reuse anything.

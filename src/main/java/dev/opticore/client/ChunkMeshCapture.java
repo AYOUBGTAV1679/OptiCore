@@ -1,7 +1,9 @@
 package dev.opticore.client;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import dev.opticore.cache.ContentHash64;
 import dev.opticore.cache.ImmutableMeshSnapshot;
+import dev.opticore.cache.RebuildRedundancyTracker;
 import net.minecraft.world.level.Level;
 import net.minecraft.client.renderer.RenderType;
 
@@ -21,6 +23,12 @@ public final class ChunkMeshCapture {
     private static final LongAdder OBSERVED_BUFFERS = new LongAdder();
     private static final LongAdder COPIED_BYTES = new LongAdder();
     private static final long MAX_OBSERVATION_BYTES_PER_COMPILE = 4L * 1024L * 1024L;
+    private static final long MAX_HASH_BYTES_PER_COMPILE = 16L * 1024L * 1024L;
+    private static final LongAdder HASH_NANOS = new LongAdder();
+    private static final LongAdder HASH_SKIPPED = new LongAdder();
+    private static final LongAdder EMPTY_SECTIONS = new LongAdder();
+    /** Telemetry only: remembers a content hash per section so repeat rebuilds can be classified. */
+    private static final RebuildRedundancyTracker REDUNDANCY = new RebuildRedundancyTracker(8192);
     private static volatile boolean observationEnabled;
 
     /** Updated on the client thread; chunk compiler workers read the volatile snapshot. */
@@ -80,6 +88,8 @@ public final class ChunkMeshCapture {
         // are explicitly enabled by the user.
         if (!observationEnabled || level == null || !level.isClientSide() || layers == null) return;
 
+        observeRedundancy(level, chunkX, chunkZ, sectionY, layers);
+
         long compileBytes = 0L;
         for (BufferBuilder.RenderedBuffer rendered : layers.values()) {
             if (rendered == null || rendered.isEmpty()) continue;
@@ -108,6 +118,51 @@ public final class ChunkMeshCapture {
         }
     }
 
+    /**
+     * Hashes the finished layers (read-only views, no copy) and records whether this section's output is identical to
+     * its previous rebuild. Observation only: nothing is stored for reuse and vanilla keeps all of its data.
+     */
+    private static void observeRedundancy(Level level, int chunkX, int chunkZ, int sectionY,
+                                          Map<RenderType, BufferBuilder.RenderedBuffer> layers) {
+        long started = System.nanoTime();
+        long accumulator = 0L;
+        long hashedBytes = 0L;
+        int nonEmptyLayers = 0;
+        boolean hashable = true;
+        for (Map.Entry<RenderType, BufferBuilder.RenderedBuffer> entry : layers.entrySet()) {
+            BufferBuilder.RenderedBuffer rendered = entry.getValue();
+            if (rendered == null || rendered.isEmpty()) continue;
+            try {
+                ByteBuffer vertices = rendered.vertexBuffer();
+                ByteBuffer indices = rendered.indexBuffer();
+                hashedBytes += (long) vertices.remaining() + indices.remaining();
+                if (hashedBytes > MAX_HASH_BYTES_PER_COMPILE) { hashable = false; break; }
+                accumulator = ContentHash64.accumulate(accumulator, System.identityHashCode(entry.getKey()),
+                        ContentHash64.of(vertices, indices));
+                nonEmptyLayers++;
+            } catch (RuntimeException invalidBuffer) {
+                hashable = false;
+                break;
+            }
+        }
+        HASH_NANOS.add(System.nanoTime() - started);
+        if (!hashable) {
+            HASH_SKIPPED.increment();
+        } else if (nonEmptyLayers == 0) {
+            EMPTY_SECTIONS.increment(); // empty sections are trivially identical; counting them would inflate the ratio
+        } else {
+            REDUNDANCY.observe(new RebuildRedundancyTracker.SectionKey(
+                    ChunkRenderCache.dimensionId(level.dimension()), chunkX, sectionY, chunkZ), accumulator);
+        }
+    }
+
+    /** Forget remembered baselines (world left, resources reloaded) but keep the counters. */
+    public static void forgetRedundancyBaselines() { REDUNDANCY.forgetHashes(); }
+    public static RebuildRedundancyTracker.Stats redundancyStats() { return REDUNDANCY.stats(); }
+    public static long hashMillis() { return HASH_NANOS.sum() / 1_000_000L; }
+    public static long hashSkippedCount() { return HASH_SKIPPED.sum(); }
+    public static long emptySectionCount() { return EMPTY_SECTIONS.sum(); }
+
     public static long observedBufferCount() { return OBSERVED_BUFFERS.sum(); }
     public static long copiedBytes() { return COPIED_BYTES.sum(); }
     public static long capturedCount() { return CAPTURED.sum(); }
@@ -118,5 +173,9 @@ public final class ChunkMeshCapture {
         SKIPPED.reset();
         OBSERVED_BUFFERS.reset();
         COPIED_BYTES.reset();
+        HASH_NANOS.reset();
+        HASH_SKIPPED.reset();
+        EMPTY_SECTIONS.reset();
+        REDUNDANCY.resetAll();
     }
 }

@@ -63,5 +63,6 @@
   "screen.opticore.shaders.limited_suffix": " (limited)",
   "screen.opticore.diagnostics.title": "OptiCore Diagnostics",
   "screen.opticore.diagnostics.open": "Diagnostics...",
-  "screen.opticore.dynamic_light": "Dynamic Lighting (Experimental): %s"
+  "screen.opticore.dynamic_light": "Dynamic Lighting (Experimental): %s",
+  "hud.opticore.rebuild_redundancy": "Section rebuilds: %s | identical to previous: %s (%s%% of repeats) | changed: %s | hash cost: %s ms"
 }

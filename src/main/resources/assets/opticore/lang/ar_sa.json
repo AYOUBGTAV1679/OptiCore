@@ -63,5 +63,6 @@
   "screen.opticore.shaders.limited_suffix": " (محدود)",
   "screen.opticore.diagnostics.title": "تشخيص OptiCore",
   "screen.opticore.diagnostics.open": "التشخيص...",
-  "screen.opticore.dynamic_light": "الإضاءة الديناميكية (تجريبية): %s"
+  "screen.opticore.dynamic_light": "الإضاءة الديناميكية (تجريبية): %s",
+  "hud.opticore.rebuild_redundancy": "إعادة بناء الأقسام: %s | مطابقة للسابقة: %s (%s%% من المكررات) | تغيّرت: %s | كلفة التجزئة: %s م.ث"
 }

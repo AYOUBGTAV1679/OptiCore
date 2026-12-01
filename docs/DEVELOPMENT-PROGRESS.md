@@ -140,3 +140,7 @@ Next action: live test of CTM (resource pack steps in that document), then Dynam
 | `a9a904c` (fixes + lock-free snapshot + both overloads hooked) | 46503476038 | success on all three; tests, mixin config, Gradle build, packaged-Mixin and JAR-contents steps all green |
 
 Dynamic light compiles and is packaged. It has NOT been run in Minecraft.
+
+## Mesh cache step: measurement first
+- No mesh reuse was enabled (the gate in `docs/RENDERER-CACHE-LIFECYCLE.md` is unchanged). Added observation-only rebuild-redundancy telemetry (`ContentHash64`, `RebuildRedundancyTracker`, HUD line). Details and limits: `docs/MESH-REDUNDANCY-TELEMETRY.md`.
+- Next for the cache: play-test the telemetry, then design a complete input fingerprint; only if the identical share is high and the fingerprint is cheap, prototype a reuse path with a vanilla fallback.

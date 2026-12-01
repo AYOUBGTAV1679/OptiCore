@@ -176,13 +176,19 @@ public final class OptiCoreClientEvents {
                             + " buffers / " + (snapshot.copiedMeshBytes / 1024L)
                             + " KiB copied | skipped " + snapshot.skippedMeshBuffers),
                     6, y + 36, 0xB8E6FF, true);
+            var redundancy = snapshot.redundancy;
+            event.getGuiGraphics().drawString(mc.font,
+                    Component.translatable("hud.opticore.rebuild_redundancy", redundancy.observed(),
+                            redundancy.identical(), String.format(java.util.Locale.ROOT, "%.1f", redundancy.identicalRatio() * 100.0),
+                            redundancy.changed(), snapshot.redundancyHashMillis()),
+                    6, y + 48, 0xB8E6FF, true);
             String passDiagnostic = ShaderWorldPassPrototype.lastFailure();
             if (passDiagnostic.length() > 110) passDiagnostic = passDiagnostic.substring(0, 107) + "...";
             String passStatus = "World composite: " + ShaderWorldPassPrototype.successfulCaptures()
                     + " successful frames";
             if (!passDiagnostic.isBlank()) passStatus += " | " + passDiagnostic;
             event.getGuiGraphics().drawString(mc.font, Component.literal(passStatus),
-                    6, y + 48, passDiagnostic.isBlank() ? 0xA6D8A8 : 0xFFB080, true);
+                    6, y + 60, passDiagnostic.isBlank() ? 0xA6D8A8 : 0xFFB080, true);
         }
     }
 }

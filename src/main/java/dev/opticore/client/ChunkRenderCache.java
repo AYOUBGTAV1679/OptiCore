@@ -85,6 +85,7 @@ public final class ChunkRenderCache {
             }
         }
         if (session >= 0L) CACHE.invalidateWorldSession(session);
+        ChunkMeshCapture.forgetRedundancyBaselines(); // output of a closed world must never be compared with a new one
     }
 
     private static long worldSession(Level level) {
@@ -166,6 +167,7 @@ public final class ChunkRenderCache {
     public static void onResourcesReloaded() {
         // SmartChunkCache advances the generation and eagerly releases stale entries.
         CACHE.onResourcesReloaded();
+        ChunkMeshCapture.forgetRedundancyBaselines(); // new resources legitimately change meshes
     }
 
     public static void invalidateAll() {
