@@ -136,6 +136,9 @@ public final class ShadowDepthTarget implements AutoCloseable {
         @Override public void close() {
             RenderSystem.assertOnRenderThread();
             if (closed) return;
+            // Restore the binding on the unit this scope changed, not whichever
+            // unit the caller happened to leave active in the meantime.
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + boundTextureUnit);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
             GL13.glActiveTexture(previousActive);
             closed = true;
