@@ -1,6 +1,8 @@
 package dev.opticore.client;
 
 import dev.opticore.light.DynamicLightScheduler;
+import dev.opticore.light.DynamicLightSelector;
+import dev.opticore.light.DynamicLightSelector.Candidate;
 import dev.opticore.light.DynamicLightSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,7 +16,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.monster.Blaze;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -51,7 +55,7 @@ public final class DynamicLightController {
         SCHEDULER.setMaxSources(dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_MAX_SOURCES.get());
         if (ticksUntilScan-- <= 0) {
             ticksUntilScan = dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_SCAN_INTERVAL_TICKS.get() - 1;
-            scan(level);
+            scan(minecraft, level);
         }
 
         int budget = dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_REBUILD_BUDGET.get();
@@ -60,43 +64,44 @@ public final class DynamicLightController {
         }
     }
 
-    private static void scan(ClientLevel level) {
-        Set<Long> seen = new HashSet<>();
+    private static void scan(Minecraft minecraft, ClientLevel level) {
+        List<Candidate> candidates = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof Player player) {
-                updateItemSource(player, player.getMainHandItem(), 1L, seen);
-                updateItemSource(player, player.getOffhandItem(), 2L, seen);
+                addItemSource(candidates, player, player.getMainHandItem(), 1L);
+                addItemSource(candidates, player, player.getOffhandItem(), 2L);
             } else if (entity instanceof ItemEntity itemEntity) {
-                updateItemSource(itemEntity, itemEntity.getItem(), 3L, seen);
+                addItemSource(candidates, itemEntity, itemEntity.getItem(), 3L);
             }
 
             int entityLight = entity.isOnFire() ? 15 : (entity instanceof Blaze ? 10 : 0);
             if (entityLight > 0) {
-                long id = sourceId(entity, 0L);
-                SCHEDULER.update(id, entity.getX(), entity.getY() + entity.getBbHeight() * 0.5,
-                        entity.getZ(), entityLight);
-                seen.add(id);
+                candidates.add(new Candidate(sourceId(entity, 0L), entity.getX(),
+                        entity.getY() + entity.getBbHeight() * 0.5, entity.getZ(), entityLight));
             }
         }
 
-        for (long previous : ACTIVE_SOURCE_IDS) {
-            if (!seen.contains(previous)) SCHEDULER.remove(previous);
-        }
+        // Only nearby sources can affect the rendered scene. Rank by brightness and distance so
+        // a crowded entity list cannot fill the cap with distant lights and drop the player's torch.
+        var camera = minecraft.gameRenderer.getMainCamera().getPosition();
+        List<Candidate> selected = DynamicLightSelector.select(candidates,
+                camera.x, camera.y, camera.z, 48.0,
+                dev.opticore.OptiCoreConfig.DYNAMIC_LIGHT_MAX_SOURCES.get());
+        Set<Long> tracked = DynamicLightSelector.sync(SCHEDULER, selected, ACTIVE_SOURCE_IDS);
         ACTIVE_SOURCE_IDS.clear();
-        ACTIVE_SOURCE_IDS.addAll(seen);
+        ACTIVE_SOURCE_IDS.addAll(tracked);
     }
 
-    private static void updateItemSource(Entity entity, ItemStack stack, long slot, Set<Long> seen) {
+    private static void addItemSource(List<Candidate> candidates, Entity entity, ItemStack stack, long slot) {
         if (stack.isEmpty()) return;
         Block block = Block.byItem(stack.getItem());
         BlockState state = block.defaultBlockState();
         int light = state.getLightEmission();
         if (light <= 0) return;
 
-        long id = sourceId(entity, slot);
         double yOffset = entity instanceof Player ? Math.min(1.35, entity.getBbHeight() * 0.8) : 0.25;
-        SCHEDULER.update(id, entity.getX(), entity.getY() + yOffset, entity.getZ(), light);
-        seen.add(id);
+        candidates.add(new Candidate(sourceId(entity, slot), entity.getX(),
+                entity.getY() + yOffset, entity.getZ(), light));
     }
 
     private static long sourceId(Entity entity, long slot) {
