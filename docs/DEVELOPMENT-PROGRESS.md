@@ -161,3 +161,6 @@ Dynamic light compiles and is packaged. It has NOT been run in Minecraft.
 |---|---|---|
 | `4ab8c53` (caster culling, quality plan, shadow uniforms; on top of the other session's atlas-source fix `247fe51`) | 46625343764 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 |
 Two sessions independently reverted the failed stitch-event approach to the reflective atlas source; this session's duplicate revert was discarded (kept locally as `local/my-revert-duplicate`).
+
+## Shader step: standard macros
+- Gap found by comparing with OptiFine's public docs: no predefined `MC_*` macros. Added `ShaderStandardMacros` (33 checks) and applied it in `ShaderPackRuntime.compileProgram`. Details/limits: `docs/SHADER-STANDARD-MACROS.md`.

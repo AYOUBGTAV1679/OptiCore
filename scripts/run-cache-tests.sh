@@ -55,6 +55,8 @@ javac --release 17 -Xlint:all -Werror -d "$OUT" \
   src/test/java/dev/opticore/client/shader/ShadowCameraMatricesSelfTest.java \
   src/main/java/dev/opticore/client/shader/DirectionalShadowCamera.java \
   src/main/java/dev/opticore/client/shader/ShadowCasterCulling.java \
+  src/main/java/dev/opticore/client/shader/ShaderStandardMacros.java \
+  src/test/java/dev/opticore/client/shader/ShaderStandardMacrosSelfTest.java \
   src/main/java/dev/opticore/client/shader/ShadowQualityPlan.java \
   src/main/java/dev/opticore/client/shader/ShadowUniforms.java \
   src/test/java/dev/opticore/client/shader/ShadowFoundationsSelfTest.java \
@@ -131,3 +133,4 @@ java -cp "$OUT" dev.opticore.diagnostics.DiagnosticsSelfTest
 java -cp "$OUT" dev.opticore.lang.LangConsistencySelfTest
 java -cp "$OUT" dev.opticore.cache.RebuildRedundancySelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShadowFoundationsSelfTest
+java -cp "$OUT" dev.opticore.client.shader.ShaderStandardMacrosSelfTest

@@ -80,13 +80,19 @@ public final class ShaderPackRuntime {
                 descriptor.vertex().expandedSource(), options, overrides);
         ShaderOptionSourceProcessor.Result fragment = ShaderOptionSourceProcessor.apply(
                 descriptor.fragment().expandedSource(), options, overrides);
+        // OptiFine-style standard macros (MC_VERSION, MC_GL_VERSION, ...) go right after #version in every stage.
+        ShaderStandardMacros.Environment macroEnvironment = standardMacroEnvironment(capabilities);
+        ShaderStandardMacros.Result vertexMacros = ShaderStandardMacros.inject(vertex.source(), macroEnvironment);
+        ShaderStandardMacros.Result fragmentMacros = ShaderStandardMacros.inject(fragment.source(), macroEnvironment);
         String cacheKey = ShaderProgramCacheKey.create(pack.path(), programId, overrides,
-                vertex.source(), fragment.source());
+                vertexMacros.source(), fragmentMacros.source());
         try {
             GlShaderProgram program = GlShaderProgramCache.getOrCompile(
-                    cacheKey, vertex.source(), fragment.source());
+                    cacheKey, vertexMacros.source(), fragmentMacros.source());
             List<String> diagnostics = new ArrayList<>();
             diagnostics.add("GLSL compile and link succeeded on the current graphics context");
+            diagnostics.add("Standard macros added after #version: +" + vertexMacros.insertedLines() + " lines (vertex), +"
+                    + fragmentMacros.insertedLines() + " lines (fragment); compiler line numbers include them");
             diagnostics.add("Driver: " + capabilities.vendor() + " | " + capabilities.renderer());
             diagnostics.add("OpenGL: " + capabilities.version()
                     + " | GLSL: " + capabilities.shadingLanguageVersion()
@@ -216,5 +222,19 @@ public final class ShaderPackRuntime {
 
     private static Result failure(String packName, String programId, String diagnostic) {
         return new Result(false, packName, programId, null, List.of(diagnostic));
+    }
+
+    private static ShaderStandardMacros.Environment standardMacroEnvironment(GlShaderCapabilities capabilities) {
+        ShaderStandardMacros.Os os = switch (net.minecraft.Util.getPlatform()) {
+            case WINDOWS -> ShaderStandardMacros.Os.WINDOWS;
+            case OSX -> ShaderStandardMacros.Os.MAC;
+            case LINUX -> ShaderStandardMacros.Os.LINUX;
+            default -> ShaderStandardMacros.Os.OTHER;
+        };
+        return new ShaderStandardMacros.Environment(
+                ShaderStandardMacros.parseMinecraftVersion(net.minecraft.SharedConstants.getCurrentVersion().getName(), 12001),
+                ShaderStandardMacros.glVersion(capabilities.majorVersion(), capabilities.minorVersion()),
+                ShaderStandardMacros.parseGlsl(capabilities.shadingLanguageVersion(), 150),
+                os, capabilities.vendor(), capabilities.renderer(), java.util.Set.of());
     }
 }
