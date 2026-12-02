@@ -164,3 +164,8 @@ Two sessions independently reverted the failed stitch-event approach to the refl
 
 ## Shader step: standard macros
 - Gap found by comparing with OptiFine's public docs: no predefined `MC_*` macros. Added `ShaderStandardMacros` (33 checks) and applied it in `ShaderPackRuntime.compileProgram`. Details/limits: `docs/SHADER-STANDARD-MACROS.md`.
+
+### CI result for the standard macros
+| Commit | Run | Result |
+|---|---|---|
+| `55538d3` | 46866271104 | success on Forge 47.0.0 / 47.2.0 / 47.4.29 (tests, Gradle build, packaged-Mixin and JAR-contents steps) |
