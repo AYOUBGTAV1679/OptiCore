@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.opticore.client.shader.GlShaderProgramCache;
 import dev.opticore.client.shader.GlRenderTargetManager;
 import dev.opticore.client.shader.ShaderWorldPassPrototype;
+import dev.opticore.client.shader.ShadowRuntime;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
@@ -22,6 +23,7 @@ public final class OptiCoreResourceReloadListener implements ResourceManagerRelo
             GlShaderProgramCache.clear();
             GlRenderTargetManager.clear();
             ShaderWorldPassPrototype.onResourcesReloaded();
+            ShadowRuntime.releaseGpu();
         });
     }
 

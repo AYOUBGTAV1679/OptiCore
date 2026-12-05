@@ -13,6 +13,9 @@ public final class OptiCoreConfig {
     public static final ForgeConfigSpec.BooleanValue ENABLE_EXPERIMENTAL_WORLD_PASS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_CONNECTED_TEXTURES;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DYNAMIC_LIGHT;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_EXPERIMENTAL_SHADOWS;
+    public static final ForgeConfigSpec.IntValue SHADOW_RESOLUTION;
+    public static final ForgeConfigSpec.IntValue SHADOW_DISTANCE;
     public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_MAX_SOURCES;
     public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_REBUILD_BUDGET;
     public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_SCAN_INTERVAL_TICKS;
@@ -47,6 +50,12 @@ public final class OptiCoreConfig {
                 .define("experimentalConnectedTextures", false);
         ENABLE_DYNAMIC_LIGHT = builder.comment("EXPERIMENTAL: enable client-only dynamic light from held/dropped light-emitting blocks, burning entities, and Blazes. Requires the experimental renderer hook; off by default.")
                 .define("experimentalDynamicLight", false);
+        ENABLE_EXPERIMENTAL_SHADOWS = builder.comment("EXPERIMENTAL: render the sun's directional shadow depth map every frame from all loaded terrain sections. This only produces the depth map; nothing samples it yet, so it does not change the image. Off by default; costs one extra terrain draw per frame.")
+                .define("experimentalShadows", false);
+        SHADOW_RESOLUTION = builder.comment("Shadow depth map width and height in texels (rounded down to a power of two and reduced if the GPU or the 64 MiB budget cannot hold it).")
+                .defineInRange("shadowResolution", 2048, 256, 8192);
+        SHADOW_DISTANCE = builder.comment("Half-width in blocks of the area around the camera covered by the shadow map.")
+                .defineInRange("shadowDistance", 96, 16, 512);
         DYNAMIC_LIGHT_MAX_SOURCES = builder.comment("Maximum tracked dynamic-light sources.")
                 .defineInRange("dynamicLightMaxSources", 64, 1, 256);
         DYNAMIC_LIGHT_REBUILD_BUDGET = builder.comment("Maximum chunk sections invalidated for dynamic light per client tick.")
