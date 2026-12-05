@@ -46,6 +46,8 @@ public final class ShaderIncludeResolverSelfTest {
                         && missingFinalNewline.source().contains("float noFinalNewline = 1.0;\nvoid main()"),
                 "include directive newline is preserved when included file has no final newline");
 
+        // Earlier checks overwrote common.glsl; restore the fixture this check asserts on.
+        Files.writeString(shaders.resolve("common.glsl"), "vec3 helper() { return vec3(1.0); }\n");
         Files.writeString(folder.resolve("shaders/main.fsh"),
                 "#include \"shaders/lib/common.glsl\"\nvoid main() {}\n");
         ShaderIncludeResolver.Result rooted =
@@ -62,6 +64,8 @@ public final class ShaderIncludeResolverSelfTest {
         check(parentRelative.successful() && parentRelative.source().contains("parentRelative"),
                 "parent-relative include resolves while remaining inside shaders root");
 
+        // The parent-relative check above replaced common.glsl; restore it for this assertion.
+        Files.writeString(shaders.resolve("common.glsl"), "vec3 helper() { return vec3(1.0); }\n");
         Files.writeString(folder.resolve("shaders/main.fsh"),
                 "#include \"/lib/common.glsl\" /* shared shader helpers */\nvoid main() {}\n");
         ShaderIncludeResolver.Result optifineRooted =
