@@ -116,7 +116,11 @@ public class OptiCoreSettingsScreen extends Screen {
 
         addRenderableWidget(Button.builder(Component.translatable("screen.opticore.color.open"), button ->
                 minecraft.setScreen(new OptiCoreColorSettingsScreen(this)))
-                .bounds(center - 150, height - 56, 300, 20).build());
+                .bounds(left, height - 56, COLUMN_WIDTH, 20).build());
+
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.shadows.open"), button ->
+                minecraft.setScreen(new OptiCoreShadowSettingsScreen(this)))
+                .bounds(right, height - 56, COLUMN_WIDTH, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable("screen.opticore.done"), button -> onClose())
                 .bounds(center - 60, height - 28, 120, 20).build());

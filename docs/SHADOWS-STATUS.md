@@ -4,7 +4,7 @@
 With `experimentalShadows` **and** `experimentalWorldPass` enabled, OptiCore renders the sun's terrain depth map every frame and the built-in
 composite pass darkens sun-shadowed surfaces (strength `shadowStrength`, fading out as the sun nears the horizon and in rain).
 Not done: entities and block entities do not cast shadows; shader packs only get shadows if their composite declares the optional
-`uShadowMap`/`uShadowViewProjection`/`uViewInverse`/`uSunDirection`/`uShadowParams` uniforms; no settings-screen entries (config file only).
+`uShadowMap`/`uShadowViewProjection`/`uViewInverse`/`uSunDirection`/`uShadowParams` uniforms; settings are in the Shadows (Experimental) screen opened from the main OptiCore settings (English and Arabic; the live status line comes from `ShadowRuntime.status()`).
 
 What is verified, and how (details at the end of this file):
 - Standalone tests (CI): sun direction, coordinate chain incl. 300,000-block coordinates, shader/contract agreement.
@@ -63,7 +63,7 @@ No performance claim is made.
   mutates and frees no buffers. Cut-out blocks (leaves, grass) cast cut-out shadows through the program's alpha discard (threshold 0.5).
 - `ShadowRuntime`: runs at `RenderLevelStageEvent.Stage.AFTER_SKY`; sizes the map with `ShadowQualityPlan` (64 MiB budget); releases the map when the option is off,
   the world unloads, resources reload, or the resolution changes; after three consecutive failures it disables itself for the session and leaves the vanilla frame alone.
-- Config (client config): `experimentalShadows` (false), `shadowResolution` (2048), `shadowDistance` (96), `shadowStrength` (0.5). No settings-screen entries yet.
+- Config (client config): `experimentalShadows` (false), `shadowResolution` (2048), `shadowDistance` (96), `shadowStrength` (0.5); all four are also editable in the in-game Shadows screen.
 
 ### Reproducible in-game check (needs a real client and GPU)
 1. Set `experimentalShadows = true`, start a world in the Overworld in daylight, and open `latest.log`.
