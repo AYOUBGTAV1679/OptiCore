@@ -26,6 +26,17 @@ public final class FullscreenShaderContract {
             Map.entry("uSaturation", "float"),
             Map.entry("uInverseProjection", "mat4"));
 
+    /**
+     * Optional shadow inputs. A program that declares one must use the listed type; OptiCore uploads
+     * them only when a shadow map is available this frame, and uShadowParams.w == 0 means "no shadows".
+     */
+    private static final Map<String, String> OPTIONAL_FRAGMENT_UNIFORMS = Map.ofEntries(
+            Map.entry("uShadowMap", "sampler2D"),
+            Map.entry("uShadowViewProjection", "mat4"),
+            Map.entry("uViewInverse", "mat4"),
+            Map.entry("uSunDirection", "vec3"),
+            Map.entry("uShadowParams", "vec4"));
+
     private FullscreenShaderContract() {}
 
     public record Result(boolean supported, List<String> diagnostics) {
@@ -75,6 +86,13 @@ public final class FullscreenShaderContract {
                 errors.add("missing required fragment uniform " + required.getKey());
             } else if (!required.getValue().equals(actual)) {
                 errors.add("uniform " + required.getKey() + " must be " + required.getValue()
+                        + " but is " + actual);
+            }
+        }
+        for (Map.Entry<String, String> optional : OPTIONAL_FRAGMENT_UNIFORMS.entrySet()) {
+            String actual = declared.remove(optional.getKey());
+            if (actual != null && !optional.getValue().equals(actual)) {
+                errors.add("uniform " + optional.getKey() + " must be " + optional.getValue()
                         + " but is " + actual);
             }
         }

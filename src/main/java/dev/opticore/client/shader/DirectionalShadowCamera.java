@@ -97,6 +97,37 @@ public final class DirectionalShadowCamera {
                 snappedX, snappedY, snappedZ, texel);
     }
 
+
+    /**
+     * View matrix for positions measured from a reference point instead of from the world origin.
+     *
+     * <p>{@link Camera#viewMatrix()} carries the eye's absolute world translation, so it only works for
+     * absolute coordinates (and loses precision far from the origin). Rendering and sampling both work
+     * with small camera-relative numbers, so they need this form. The snapped centre is always the
+     * look-at target, which sits at (0, 0, -mid) in view space; the rotation is unchanged. A reference
+     * other than the snapped centre (normally the real player camera, which differs from it by less
+     * than a texel in the map plane) only adds the rotated offset to that translation.</p>
+     *
+     * @param near the near plane the camera was created with
+     * @param far the far plane the camera was created with
+     */
+    public static float[] viewRelativeTo(Camera camera, double near, double far,
+                                         double referenceX, double referenceY, double referenceZ) {
+        finite(near, far, referenceX, referenceY, referenceZ);
+        if (!(near > 0.0) || !(far > near)) throw new IllegalArgumentException("Invalid near/far planes");
+        float[] view = camera.viewMatrix();
+        double offsetX = referenceX - camera.centerX();
+        double offsetY = referenceY - camera.centerY();
+        double offsetZ = referenceZ - camera.centerZ();
+        double mid = near + (far - near) * 0.5;
+        // translation = R * offset + (0, 0, -mid); R is column-major so element (row, column) is view[column * 4 + row]
+        view[12] = (float) (view[0] * offsetX + view[4] * offsetY + view[8] * offsetZ);
+        view[13] = (float) (view[1] * offsetX + view[5] * offsetY + view[9] * offsetZ);
+        view[14] = (float) (view[2] * offsetX + view[6] * offsetY + view[10] * offsetZ - mid);
+        requireFinite(view, "relative view");
+        return view;
+    }
+
     private static double dot(double ax, double ay, double az, double bx, double by, double bz) {
         return ax * bx + ay * by + az * bz;
     }

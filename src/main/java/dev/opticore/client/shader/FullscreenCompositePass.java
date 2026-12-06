@@ -18,53 +18,40 @@ import java.nio.IntBuffer;
  * All entry points require the Minecraft render thread and a current GL context.
  */
 public final class FullscreenCompositePass implements AutoCloseable {
-    private static final String VERTEX_SOURCE = """
-            #version 150
-            out vec2 vUv;
-            void main() {
-                vec2 p;
-                if (gl_VertexID == 0) p = vec2(-1.0, -1.0);
-                else if (gl_VertexID == 1) p = vec2(3.0, -1.0);
-                else p = vec2(-1.0, 3.0);
-                gl_Position = vec4(p, 0.0, 1.0);
-                vUv = p * 0.5 + 0.5;
+    /**
+     * Everything the fragment stage needs to apply sun shadows this frame. {@code viewInverse} is the
+     * inverse of the camera view matrix used to draw the scene, so it maps view space to
+     * camera-relative world space, which is exactly the space the shadow camera is centred in.
+     */
+    public record ShadowInputs(ShadowDepthTarget target, float[] viewInverse, float[] shadowViewProjection,
+                               float[] sunDirection, float texelSizeUv, float worldUnitsPerTexel,
+                               float depthRange, float strength) {
+        public ShadowInputs {
+            if (target == null) throw new IllegalArgumentException("Shadow target is required");
+            requireFinite(viewInverse, 16, "view inverse");
+            requireFinite(shadowViewProjection, 16, "shadow view-projection");
+            requireFinite(sunDirection, 3, "sun direction");
+            viewInverse = viewInverse.clone();
+            shadowViewProjection = shadowViewProjection.clone();
+            sunDirection = sunDirection.clone();
+            if (!(texelSizeUv > 0.0f) || !(worldUnitsPerTexel > 0.0f) || !(depthRange > 0.0f)
+                    || !Float.isFinite(texelSizeUv) || !Float.isFinite(worldUnitsPerTexel) || !Float.isFinite(depthRange)) {
+                throw new IllegalArgumentException("Shadow texel size, texel footprint and depth range must be positive and finite");
             }
-            """;
+            if (!Float.isFinite(strength) || strength < 0.0f || strength > 1.0f) {
+                throw new IllegalArgumentException("Shadow strength must be between 0 and 1");
+            }
+        }
 
-    private static final String FRAGMENT_SOURCE = """
-            #version 150
-            uniform sampler2D uSceneColor;
-            uniform sampler2D uSceneDepth;
-            uniform float uWarmth;
-            uniform float uFogStrength;
-            uniform vec3 uFogColor;
-            uniform float uFogStart;
-            uniform float uFogEnd;
-            uniform float uExposure;
-            uniform float uContrast;
-            uniform float uSaturation;
-            uniform mat4 uInverseProjection;
-            in vec2 vUv;
-            out vec4 fragColor;
-            void main() {
-                vec4 scene = texture(uSceneColor, vUv);
-                vec3 exposed = scene.rgb * uExposure;
-                vec3 contrasted = (exposed - vec3(0.5)) * uContrast + vec3(0.5);
-                float luminance = dot(contrasted, vec3(0.2126, 0.7152, 0.0722));
-                vec3 saturated = mix(vec3(luminance), contrasted, uSaturation);
-                vec3 warmed = saturated * vec3(1.0 + uWarmth, 1.0, 1.0 - uWarmth);
-                float depth = texture(uSceneDepth, vUv).r;
-                // Reconstruct view-space position so fog distance is linear.
-                vec4 clipPosition = vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-                vec4 viewPosition = uInverseProjection * clipPosition;
-                float viewDistance = abs(viewPosition.z / max(abs(viewPosition.w), 1.0e-6));
-                float farHaze = smoothstep(uFogStart, uFogEnd, viewDistance) * uFogStrength;
-                // Warmth and atmospheric fog are independent controls:
-                // changing fog strength must never silently disable color grading.
-                vec3 graded = warmed;
-                fragColor = vec4(mix(graded, uFogColor, farHaze), scene.a);
+        private static void requireFinite(float[] values, int length, String label) {
+            if (values == null || values.length != length) {
+                throw new IllegalArgumentException(label + " must contain " + length + " values");
             }
-            """;
+            for (float value : values) {
+                if (!Float.isFinite(value)) throw new IllegalArgumentException(label + " must be finite");
+            }
+        }
+    }
 
     private GlShaderProgram program;
     private int vao;
@@ -96,6 +83,15 @@ public final class FullscreenCompositePass implements AutoCloseable {
             float exposure, float contrast, float saturation, float fogStrength,
             float[] fogColor, float fogStart, float fogEnd,
             float[] inverseProjectionMatrix, GlShaderProgram packProgram) {
+        render(scene, destination, warmth, exposure, contrast, saturation, fogStrength,
+                fogColor, fogStart, fogEnd, inverseProjectionMatrix, packProgram, null);
+    }
+
+    /** Same as above; a non-null {@code shadows} also darkens sun-shadowed surfaces. */
+    public void render(GlRenderTarget scene, RenderTarget destination, float warmth,
+            float exposure, float contrast, float saturation, float fogStrength,
+            float[] fogColor, float fogStart, float fogEnd,
+            float[] inverseProjectionMatrix, GlShaderProgram packProgram, ShadowInputs shadows) {
         RenderSystem.assertOnRenderThread();
         if (closed) throw new IllegalStateException("Composite pass is closed");
         if (scene == null || destination == null) throw new IllegalArgumentException("Scene and destination are required");
@@ -184,6 +180,8 @@ public final class FullscreenCompositePass implements AutoCloseable {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         GL13.glActiveTexture(GL13.GL_TEXTURE1);
         int previousTexture1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        int previousTexture2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         int previousTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 
@@ -223,6 +221,7 @@ public final class FullscreenCompositePass implements AutoCloseable {
             FloatBuffer inverseProjection = BufferUtils.createFloatBuffer(16);
             inverseProjection.put(inverseProjectionMatrix).flip();
             GL20.glUniformMatrix4fv(activeInverseProjectionLocation, false, inverseProjection);
+            uploadShadows(activeProgram, shadows);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             GL30.glBindVertexArray(vao);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -231,6 +230,8 @@ public final class FullscreenCompositePass implements AutoCloseable {
             GL20.glUseProgram(previousProgram);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture1);
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture2);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture0);
             GL13.glActiveTexture(previousActiveTexture);
@@ -247,20 +248,55 @@ public final class FullscreenCompositePass implements AutoCloseable {
         }
     }
 
+    /**
+     * Uploads the optional shadow uniforms of the currently bound program. When shadows are absent (or
+     * the program does not declare them) it still writes strength 0, because uniform values persist
+     * between frames and a stale non-zero strength would keep applying an old shadow map.
+     */
+    private static void uploadShadows(GlShaderProgram activeProgram, ShadowInputs shadows) {
+        int id = activeProgram.id();
+        int paramsLocation = GL20.glGetUniformLocation(id, "uShadowParams");
+        if (paramsLocation < 0) return;
+        int mapLocation = GL20.glGetUniformLocation(id, "uShadowMap");
+        int viewProjectionLocation = GL20.glGetUniformLocation(id, "uShadowViewProjection");
+        int viewInverseLocation = GL20.glGetUniformLocation(id, "uViewInverse");
+        int sunLocation = GL20.glGetUniformLocation(id, "uSunDirection");
+        if (shadows == null || mapLocation < 0 || viewProjectionLocation < 0
+                || viewInverseLocation < 0 || sunLocation < 0) {
+            GL20.glUniform4f(paramsLocation, 0.0f, 0.0f, 1.0f, 0.0f);
+            return;
+        }
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, shadows.target().textureId());
+        GL20.glUniform1i(mapLocation, 2);
+        uploadMatrix(viewProjectionLocation, shadows.shadowViewProjection());
+        uploadMatrix(viewInverseLocation, shadows.viewInverse());
+        float[] sun = shadows.sunDirection();
+        GL20.glUniform3f(sunLocation, sun[0], sun[1], sun[2]);
+        GL20.glUniform4f(paramsLocation, shadows.texelSizeUv(), shadows.worldUnitsPerTexel(),
+                shadows.depthRange(), shadows.strength());
+    }
+
+    private static void uploadMatrix(int location, float[] matrix) {
+        FloatBuffer buffer = BufferUtils.createFloatBuffer(16);
+        buffer.put(matrix).flip();
+        GL20.glUniformMatrix4fv(location, false, buffer);
+    }
+
     private void ensureInitialized() {
         if (program != null && vao != 0) return;
 
         // This contract is intentionally scoped to this exact fullscreen composite
         // path. It is not a general validator for arbitrary shader-pack programs.
         FullscreenShaderContract.Result contract = FullscreenShaderContract.validate(
-                VERTEX_SOURCE, FRAGMENT_SOURCE);
+                FullscreenCompositeSources.VERTEX, FullscreenCompositeSources.FRAGMENT);
         if (!contract.supported()) {
             throw new IllegalStateException("Fullscreen composite shader violates its interface contract: "
                     + String.join("; ", contract.diagnostics()));
         }
 
         GlShaderProgram compiled = GlShaderProgram.compileAndLink("OptiCore fullscreen composite",
-                VERTEX_SOURCE, FRAGMENT_SOURCE);
+                FullscreenCompositeSources.VERTEX, FullscreenCompositeSources.FRAGMENT);
         int createdVao = 0;
         try {
             int color = GL20.glGetUniformLocation(compiled.id(), "uSceneColor");

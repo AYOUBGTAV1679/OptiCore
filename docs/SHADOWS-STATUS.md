@@ -1,13 +1,23 @@
 # Shadows: honest status
 
-## Current status: the terrain depth map is rendered, but there are STILL NO visible shadows
-`ShadowRuntime` now runs the shadow pass every frame when `experimentalShadows` is enabled (off by default): it builds the sun camera, collects
-all loaded terrain sections that can cast into the map, and draws them depth-only into a `ShadowDepthTarget` before vanilla draws terrain.
-**Nothing samples that depth map yet** (no shadow uniforms/samplers are bound to any shader that draws the world), so turning the option on
-does not change the picture. Entities and block entities are not casters yet.
+## Current status: shadows are implemented end to end, verified on software GL, NOT yet run in Minecraft
+With `experimentalShadows` **and** `experimentalWorldPass` enabled, OptiCore renders the sun's terrain depth map every frame and the built-in
+composite pass darkens sun-shadowed surfaces (strength `shadowStrength`, fading out as the sun nears the horizon and in rain).
+Not done: entities and block entities do not cast shadows; shader packs only get shadows if their composite declares the optional
+`uShadowMap`/`uShadowViewProjection`/`uViewInverse`/`uSunDirection`/`uShadowParams` uniforms; no settings-screen entries (config file only).
 
-Verification level of the new code: it compiles on all three Forge CI builds, and the sun-direction maths is covered by a standalone test.
-It has **never been run in a Minecraft client**. See "Terrain depth pass" at the end of this file for what to check in game.
+What is verified, and how (details at the end of this file):
+- Standalone tests (CI): sun direction, coordinate chain incl. 300,000-block coordinates, shader/contract agreement.
+- `tools/shadow-gl-harness`: the real fragment shader on Mesa llvmpipe against an independent ray test, 3 world positions, ~0.08% edge-pixel error.
+- CI compile on Forge 47.0.0, 47.2.0 and 47.4.29.
+
+What is NOT verified: anything that needs Minecraft. The chunk `VertexBuffer` draw, vanilla GL state after the pass, real depth-buffer format,
+frame cost, and the east/west sun convention have never been seen in a client.
+
+**Known defect found and fixed after the first depth-pass commit (fa344a8):** `DirectionalShadowCamera.Camera.viewMatrix()` carries the eye's absolute world
+translation, but the depth pass positions sections relative to the shadow centre. Fed that way, the terrain would have been drawn in the wrong place
+everywhere except near the world origin. Compilation and CI could not show this; the coordinate test and the GL harness did. The pass now uses
+`DirectionalShadowCamera.viewRelativeTo`.
 
 ## What exists and is verified (standalone tests, CI compile)
 - `DirectionalShadowCamera`: orthographic sun camera, texel-snapped to reduce shimmering.
@@ -53,14 +63,31 @@ No performance claim is made.
   mutates and frees no buffers. Cut-out blocks (leaves, grass) cast cut-out shadows through the program's alpha discard (threshold 0.5).
 - `ShadowRuntime`: runs at `RenderLevelStageEvent.Stage.AFTER_SKY`; sizes the map with `ShadowQualityPlan` (64 MiB budget); releases the map when the option is off,
   the world unloads, resources reload, or the resolution changes; after three consecutive failures it disables itself for the session and leaves the vanilla frame alone.
-- Config (client config): `experimentalShadows` (false), `shadowResolution` (2048), `shadowDistance` (96). No settings-screen entries yet.
+- Config (client config): `experimentalShadows` (false), `shadowResolution` (2048), `shadowDistance` (96), `shadowStrength` (0.5). No settings-screen entries yet.
 
 ### Reproducible in-game check (needs a real client and GPU)
 1. Set `experimentalShadows = true`, start a world in the Overworld in daylight, and open `latest.log`.
 2. Expect `[OptiCore] Allocated 2048x2048 shadow depth map` and then `Shadow pass #1: N sections / M buffers drawn` with N > 0.
    N == 0 with terrain around you means the section source or draw loop is wrong.
-3. The picture must be identical to vanilla (nothing samples the map). Any visual change, flicker, or black terrain is a GL-state leak: report it.
+3. With `experimentalWorldPass` OFF the picture must be identical to vanilla (nothing samples the map). Any visual change, flicker, or black terrain is a GL-state leak: report it.
 4. Let night fall: the log must stop reporting passes while the sun is near or below the horizon. If passes continue at night, or stop at midday, the sun direction maths is wrong.
 5. Toggle the option off and on, press F3+T, and leave and rejoin the world: no errors, and the next pass reallocates cleanly.
 6. Compare frame time with the option off and on; the pass costs one extra terrain draw per frame, so expect a real cost on weak GPUs.
-7. Not checkable yet: that the map's *contents* are correct. That needs the sampling step (or a depth-map debug view) to be built first.
+7. The map's contents are now visible through the composite pass when `experimentalWorldPass` is also on; see the sampling section below.
+
+## Sampling (composite shader) and verification tooling
+- `FullscreenCompositeSources`: the composite GLSL. For each pixel with scene depth below 1 it rebuilds the camera-relative world position
+  (`uViewInverse * (uInverseProjection * clip)`), derives a surface normal from screen-space derivatives, offsets the receiver along the normal,
+  projects it with `uShadowViewProjection`, and compares depth against the map with 3x3 PCF and a texel-scaled bias. Positions outside the map
+  are lit, with a short fade at the map edge. Faces turned away from the sun are not darkened further (vanilla already shades them).
+- The shadow sampling matrix is `projection * viewRelativeTo(camera, near, far, playerX, playerY, playerZ)`. The depth pass uses the same
+  rotation relative to the *snapped* centre. The camera snaps its centre to the texel grid in light space, which is why the two differ by under a texel.
+- `FullscreenShaderContract` accepts the five shadow uniforms as optional with fixed types; unknown uniforms are still rejected.
+- Strength 0 (or no valid map this frame) writes `uShadowParams.w = 0`, because uniform values persist between frames.
+
+### Reproducible checks
+1. `bash scripts/run-cache-tests.sh` (JDK 17+): standalone suite, including `ShadowSpaceMathSelfTest` and `FullscreenCompositeSourcesSelfTest`.
+2. `python3 tools/shadow-gl-harness/run_shadow_harness.py`: shader on software GL; see its README for setup and the two failure controls.
+3. In a real client (the part still owed): set both options to true, stand on grass near a tree or building in daylight. Expect darker areas on the
+   ground opposite the sun that follow the sun through the day and stay fixed in the world when you walk (no swimming or shimmering). Check at the
+   spawn, and again after teleporting 10,000+ blocks away. Report: wrong-side shadows (sun convention), light leaking under blocks, acne/stripes, flicker, cost.

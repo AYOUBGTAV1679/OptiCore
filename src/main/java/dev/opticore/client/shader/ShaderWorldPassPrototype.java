@@ -62,12 +62,14 @@ public final class ShaderWorldPassPrototype {
         float[] fogColor = AtmosphericFogColor.fromSky(
                 (float) skyColor.x, (float) skyColor.y, (float) skyColor.z, rain, thunder);
         refreshSelectedPackProgram();
+        FullscreenCompositePass.ShadowInputs shadowInputs = shadowInputs(event, minecraft);
 
         // Skip the built-in neutral composite to avoid a full-resolution copy,
         // but never suppress a selected pack program: it may implement effects
         // that do not use OptiCore's built-in warmth/fog controls.
         if (fogStrength == 0.0f && warmth == 0.0f && exposure == 1.0f
-                && contrast == 1.0f && saturation == 1.0f && selectedPackProgram == null) {
+                && contrast == 1.0f && saturation == 1.0f && selectedPackProgram == null
+                && shadowInputs == null) {
             lastFailure = packDiagnostic;
             return;
         }
@@ -89,7 +91,7 @@ public final class ShaderWorldPassPrototype {
                         try {
                             compositePass.render(capturedScene[0], vanillaScene, warmth,
                                     exposure, contrast, saturation, fogStrength,
-                                    fogColor, fogStart, fogEnd, inverseProjection, selectedPackProgram);
+                                    fogColor, fogStart, fogEnd, inverseProjection, selectedPackProgram, shadowInputs);
                         } catch (RuntimeException packFailure) {
                             // A pack may compile and link yet still fail while drawing on a
                             // particular driver. Retry with the built-in pass before giving
@@ -102,7 +104,7 @@ public final class ShaderWorldPassPrototype {
                                     ? packFailure.getClass().getSimpleName() : reason);
                             compositePass.render(capturedScene[0], vanillaScene, warmth,
                                     exposure, contrast, saturation, fogStrength,
-                                    fogColor, fogStart, fogEnd, inverseProjection, null);
+                                    fogColor, fogStart, fogEnd, inverseProjection, null, shadowInputs);
                         }
                     });
 
@@ -132,6 +134,30 @@ public final class ShaderWorldPassPrototype {
                 }
             }
             lastFailure = diagnostic;
+        }
+    }
+
+    /**
+     * Builds this frame's shadow-sampling inputs, or null when shadows should not be drawn: the option is
+     * off, no valid depth map exists for this frame, or the strength has faded to zero (sun near the
+     * horizon, or rain, which dims direct sunlight).
+     */
+    private static FullscreenCompositePass.ShadowInputs shadowInputs(RenderLevelStageEvent event, Minecraft minecraft) {
+        if (!OptiCoreConfig.ENABLE_EXPERIMENTAL_SHADOWS.get()) return null;
+        ShadowRuntime.Sampling sampling = ShadowRuntime.sampling();
+        if (sampling == null) return null;
+        double rainDimming = 1.0 - minecraft.level.getRainLevel(event.getPartialTick());
+        float strength = (float) (OptiCoreConfig.SHADOW_STRENGTH.get() * sampling.elevationFade() * rainDimming);
+        if (!(strength > 0.0f)) return null;
+        try {
+            float[] modelView = new float[16];
+            event.getPoseStack().last().pose().get(modelView);
+            return new FullscreenCompositePass.ShadowInputs(sampling.target(), Matrix4Inverse.invert(modelView),
+                    sampling.shadowViewProjection(), sampling.sunDirection(), sampling.texelSizeUv(),
+                    sampling.worldUnitsPerTexel(), sampling.depthRange(), Math.min(1.0f, strength));
+        } catch (RuntimeException failure) {
+            packDiagnostic = "Shadow sampling skipped: " + failure.getMessage();
+            return null;
         }
     }
 

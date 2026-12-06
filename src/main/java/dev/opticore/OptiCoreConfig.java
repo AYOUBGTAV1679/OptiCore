@@ -16,6 +16,7 @@ public final class OptiCoreConfig {
     public static final ForgeConfigSpec.BooleanValue ENABLE_EXPERIMENTAL_SHADOWS;
     public static final ForgeConfigSpec.IntValue SHADOW_RESOLUTION;
     public static final ForgeConfigSpec.IntValue SHADOW_DISTANCE;
+    public static final ForgeConfigSpec.DoubleValue SHADOW_STRENGTH;
     public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_MAX_SOURCES;
     public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_REBUILD_BUDGET;
     public static final ForgeConfigSpec.IntValue DYNAMIC_LIGHT_SCAN_INTERVAL_TICKS;
@@ -56,6 +57,8 @@ public final class OptiCoreConfig {
                 .defineInRange("shadowResolution", 2048, 256, 8192);
         SHADOW_DISTANCE = builder.comment("Half-width in blocks of the area around the camera covered by the shadow map.")
                 .defineInRange("shadowDistance", 96, 16, 512);
+        SHADOW_STRENGTH = builder.comment("How dark sun shadows are drawn by the experimental world pass (0 hides them). Shadows are only visible when both experimentalShadows and experimentalWorldPass are enabled.")
+                .defineInRange("shadowStrength", 0.5D, 0.0D, 1.0D);
         DYNAMIC_LIGHT_MAX_SOURCES = builder.comment("Maximum tracked dynamic-light sources.")
                 .defineInRange("dynamicLightMaxSources", 64, 1, 256);
         DYNAMIC_LIGHT_REBUILD_BUDGET = builder.comment("Maximum chunk sections invalidated for dynamic light per client tick.")

@@ -18,8 +18,8 @@ import org.slf4j.Logger;
  * (independent of the player's view frustum) and renders them depth-only into a
  * {@link ShadowDepthTarget}. The result is the depth map plus the matching {@link ShadowUniforms}.
  *
- * <p><b>Scope:</b> this produces the shadow map. Nothing samples it yet, so enabling the feature
- * does not change what is on screen; sampling is a separate step. See docs/SHADOWS-STATUS.md.
+ * <p><b>Scope:</b> this produces the shadow map and the data needed to sample it. The built-in
+ * composite pass applies it (when the experimental world pass is also enabled). See docs/SHADOWS-STATUS.md.
  *
  * <p>Safety: off by default; any failure leaves the vanilla frame untouched, and three consecutive
  * failures disable the pass until the option is toggled or the world changes. All GPU resources
@@ -35,7 +35,12 @@ public final class ShadowRuntime {
     public record Status(boolean rendered, String reason, int resolution,
                          int sectionsDrawn, int buffersDrawn, double cpuMillis) {}
 
+    /** What the composite pass needs to sample this frame's depth map. */
+    public record Sampling(ShadowDepthTarget target, float[] shadowViewProjection, float[] sunDirection,
+                           float texelSizeUv, float worldUnitsPerTexel, float depthRange, float elevationFade) {}
+
     private static ShadowDepthTarget target;
+    private static Sampling latestSampling;
     private static ShadowUniforms latestUniforms;
     private static int consecutiveFailures;
     private static boolean disabledByFailure;
@@ -48,6 +53,9 @@ public final class ShadowRuntime {
 
     /** Matrices matching the depth map from the last successful pass; null if none. Render thread only. */
     public static ShadowUniforms latestUniforms() { return latestUniforms; }
+
+    /** Sampling data from this frame's successful pass; null when no valid map exists. Render thread only. */
+    public static Sampling sampling() { return latestSampling; }
 
     /** The depth map from the last successful pass; null if none. Render thread only. */
     public static ShadowDepthTarget depthTarget() { return latestUniforms == null ? null : target; }
@@ -81,6 +89,7 @@ public final class ShadowRuntime {
         if (!sun.usable()) {
             // Keep the allocated map: dusk and dawn repeat every day and reallocating is wasteful.
             latestUniforms = null;
+            latestSampling = null;
             status = new Status(false, "sun is near or below the horizon", target == null ? 0 : target.width(), 0, 0, 0.0);
             return;
         }
@@ -118,10 +127,19 @@ public final class ShadowRuntime {
         ShadowTerrainSectionSource.Snapshot sections = ShadowTerrainSectionSource.collect(
                 event.getLevelRenderer(), camera, plan.halfExtent(), plan.near(), plan.far());
 
+        // The camera's own view matrix is in absolute world coordinates. Both the depth pass (sections are
+        // positioned by ChunkOffset = origin - centre) and the sampling shader (positions relative to the
+        // player camera) work with small relative numbers, so each gets a matching relative view matrix.
+        float[] projection = camera.projectionMatrix();
+        float[] snappedView = DirectionalShadowCamera.viewRelativeTo(camera, plan.near(), plan.far(),
+                camera.centerX(), camera.centerY(), camera.centerZ());
+        float[] playerView = DirectionalShadowCamera.viewRelativeTo(camera, plan.near(), plan.far(),
+                cameraPosition.x, cameraPosition.y, cameraPosition.z);
+
         ShadowTerrainRenderer.DrawStats[] drawn = new ShadowTerrainRenderer.DrawStats[1];
-        ShadowPass.Result result = ShadowPass.execute(target, camera.viewMatrix(), camera.projectionMatrix(),
+        ShadowPass.Result result = ShadowPass.execute(target, snappedView, projection,
                 lightViewProjection -> drawn[0] = ShadowTerrainRenderer.draw(
-                        sections.candidates(), camera.viewMatrix(), camera.projectionMatrix(),
+                        sections.candidates(), snappedView, projection,
                         camera.centerX(), camera.centerY(), camera.centerZ()));
         double millis = (System.nanoTime() - started) / 1.0e6;
         if (!result.successful() || drawn[0] == null) {
@@ -130,7 +148,11 @@ public final class ShadowRuntime {
         }
 
         consecutiveFailures = 0;
-        latestUniforms = ShadowUniforms.from(camera);
+        latestUniforms = ShadowUniforms.of(playerView, projection);
+        latestSampling = new Sampling(target, ShadowCameraMatrices.multiply(projection, playerView),
+                new float[] {(float) sun.x(), (float) sun.y(), (float) sun.z()},
+                1.0f / plan.resolution(), (float) camera.worldUnitsPerTexel(),
+                (float) (plan.far() - plan.near()), (float) sun.fade());
         status = new Status(true, "ok", plan.resolution(), drawn[0].sections(), drawn[0].buffers(), millis);
         passCount++;
         if (passCount == 1L || passCount % 1200L == 0L) {
@@ -143,6 +165,7 @@ public final class ShadowRuntime {
     private static void recordFailure(String diagnostic) {
         consecutiveFailures++;
         latestUniforms = null;
+        latestSampling = null;
         status = new Status(false, "failed: " + diagnostic, 0, 0, 0, 0.0);
         LOGGER.warn("[OptiCore] Shadow pass failed ({}/{}): {}", consecutiveFailures, MAX_CONSECUTIVE_FAILURES, diagnostic);
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
@@ -171,6 +194,7 @@ public final class ShadowRuntime {
 
     private static void closeNow() {
         latestUniforms = null;
+        latestSampling = null;
         if (target != null) {
             try {
                 target.close();

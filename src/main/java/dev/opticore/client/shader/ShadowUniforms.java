@@ -29,6 +29,11 @@ public record ShadowUniforms(float[] shadowModelView, float[] shadowProjection,
         return copy;
     }
 
+    /** Builds the four matrices from an explicit view and projection (for example a camera-relative view). */
+    public static ShadowUniforms of(float[] view, float[] projection) {
+        return new ShadowUniforms(view, projection, Matrix4Inverse.invert(view), Matrix4Inverse.invert(projection));
+    }
+
     public static ShadowUniforms from(DirectionalShadowCamera.Camera camera) {
         float[] view = camera.viewMatrix();
         float[] projection = camera.projectionMatrix();

@@ -25,8 +25,10 @@ import java.util.List;
  * plain cutout layer's; for depth-only output the difference is negligible. Colour writes are
  * already masked off by {@link ShadowPass}.</p>
  *
- * <p>The shadow camera's view matrix is relative to its centre, so each section's offset is
- * {@code sectionOrigin - centre}, mirroring how vanilla offsets sections from the camera.</p>
+ * <p>{@code lightView} must be a centre-relative view matrix (see
+ * {@link DirectionalShadowCamera#viewRelativeTo}), because each section is positioned by
+ * {@code ChunkOffset = sectionOrigin - centre}, mirroring how vanilla offsets sections from the camera.
+ * The camera's own absolute view matrix would draw everything in the wrong place.</p>
  */
 final class ShadowTerrainRenderer {
     private ShadowTerrainRenderer() {}

@@ -46,6 +46,17 @@ public final class ShadowLightDirectionSelfTest {
             check(!d.usable() && Double.isFinite(d.x()) && Double.isFinite(d.y()), "non-finite angle is rejected safely");
             checks++;
         }
+        // Fade: zero at/below the usable threshold, one when well above it, monotonic in between.
+        check(ShadowLightDirection.fromSunAngle(Math.PI).fade() == 0.0, "no fade strength below the horizon");
+        check(ShadowLightDirection.fromSunAngle(0.0).fade() == 1.0, "full strength at noon");
+        double previous = -1.0;
+        for (double a = Math.PI / 2; a >= 0.0; a -= 0.01) {
+            double fade = ShadowLightDirection.fromSunAngle(a).fade();
+            check(fade >= previous - 1.0e-12 && fade >= 0.0 && fade <= 1.0, "fade is monotonic and bounded at " + a);
+            previous = fade;
+            checks++;
+        }
+        checks += 2;
         System.out.println("ShadowLightDirectionSelfTest: " + checks + " checks passed");
     }
 
