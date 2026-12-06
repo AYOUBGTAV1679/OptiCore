@@ -10,7 +10,9 @@ The existing scene composite and shadow map must not be described as water rende
 
 The existing `ShaderWorldPassPrototype` runs at `RenderLevelStageEvent.Stage.AFTER_LEVEL`. It copies the main render target only after the level render has completed. That is useful for the current final-image color composite, but it is too late to serve as an opaque-only pre-water capture: the water/translucent content may already be present in the copied image. Reusing this target as the reflection source would risk reflecting already-rendered water and producing feedback-like artifacts.
 
-Therefore, the water feature needs a separate capture at a verified pre-translucent stage, not a small extension of the current `AFTER_LEVEL` composite. The current post-process should remain unchanged until the earlier capture boundary and water mask are proven.
+Therefore, the water feature needs a separate capture at a verified pre-translucent stage, not a small extension of the current `AFTER_LEVEL` composite. Forge 47.2.0 exposes `AFTER_BLOCK_ENTITIES` as a candidate point before the translucent-block stage; this is the first stage to investigate for an opaque scene containing terrain, entities, and block entities. `AFTER_TRANSLUCENT_BLOCKS` is too late for an opaque-only source, and Forge's Javadocs warn that this stage can behave poorly with transparency sorting. The exact framebuffer contents and event ordering must still be confirmed in a launched client. The current post-process should remain unchanged until the earlier capture boundary and water mask are proven.
+
+Forge 47.2.0 stage reference: https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-47.2.0/net/minecraftforge/client/event/RenderLevelStageEvent.Stage.html
 
 ## Design constraints
 
