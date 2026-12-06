@@ -66,3 +66,27 @@ Test an unmodified vanilla-water baseline against the feature enabled, on Forge 
 - frame time and GPU memory with feature off/on.
 
 A build or software-GL shader test is not a substitute for these client checks.
+
+## Forge stage verification notes (47.2.0)
+
+The Forge 47.2.0 API reference confirms that:
+
+- `AFTER_BLOCK_ENTITIES` is a real `RenderLevelStageEvent.Stage` and is intended for custom block-like geometry.
+- `AFTER_TRANSLUCENT_BLOCKS` is associated with `RenderType.translucent()`; its Javadoc explicitly warns that transparency sorting can make this stage unreliable and that it runs within a Fabulous graphics target that does not function properly in many cases.
+- `AFTER_LEVEL` is explicitly after `LevelRenderer.renderLevel(...)` has finished.
+
+These API descriptions support keeping `AFTER_BLOCK_ENTITIES` as the first candidate and rejecting `AFTER_LEVEL` for an opaque pre-water capture. They do **not**, by themselves, prove the exact contents of Minecraft's active framebuffer at that instant, nor do they prove identical behavior in Fabulous and non-Fabulous modes. In particular, the event documentation is not a guarantee that every opaque render layer, entity, and block entity has already been composited into the same readable target.
+
+### Required proof before enabling a capture
+
+1. Add a temporary, opt-in stage probe that records the stage sequence for one frame without changing GL state.
+2. In a launched Forge 47.2.0 client, record the active draw/read framebuffer IDs and viewport at `AFTER_BLOCK_ENTITIES`, `AFTER_TRANSLUCENT_BLOCKS`, and `AFTER_LEVEL`.
+3. Compare a debug copy of color and depth at the candidate stage with the final frame in both Fabulous and non-Fabulous graphics modes. Use a scene containing terrain, a moving entity, a block entity, water, glass, and other translucent blocks.
+4. Confirm that the candidate capture excludes water while retaining the expected opaque scene and depth. Repeat after resize, F3+T, dimension change, and world re-entry.
+5. Only then promote the candidate stage from “candidate” to “verified” and connect it to a water material mask.
+
+Do not interpret the existence of the stage constant or a successful compile as proof of framebuffer contents. Until this client test is performed, water rendering remains unimplemented and vanilla water remains the only active water path.
+
+API references:
+- Forge 47.2.0 Stage Javadoc: https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-47.2.0/net/minecraftforge/client/event/RenderLevelStageEvent.Stage.html
+- Forge 47.2.0 RenderLevelStageEvent Javadoc: https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-47.2.0/net/minecraftforge/client/event/RenderLevelStageEvent.html
