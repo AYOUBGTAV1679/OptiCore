@@ -6,6 +6,12 @@ The current source tree has no dedicated water renderer, fluid render-type hook,
 
 The existing scene composite and shadow map must not be described as water rendering. No water reflections, refraction, water normals, or water-specific material handling are currently verified.
 
+## Important finding from the current render hook
+
+The existing `ShaderWorldPassPrototype` runs at `RenderLevelStageEvent.Stage.AFTER_LEVEL`. It copies the main render target only after the level render has completed. That is useful for the current final-image color composite, but it is too late to serve as an opaque-only pre-water capture: the water/translucent content may already be present in the copied image. Reusing this target as the reflection source would risk reflecting already-rendered water and producing feedback-like artifacts.
+
+Therefore, the water feature needs a separate capture at a verified pre-translucent stage, not a small extension of the current `AFTER_LEVEL` composite. The current post-process should remain unchanged until the earlier capture boundary and water mask are proven.
+
 ## Design constraints
 
 - Keep vanilla Forge 1.20.1 fluid geometry and transparency as the fallback. Do not replace the vanilla water render layer as the first step.
