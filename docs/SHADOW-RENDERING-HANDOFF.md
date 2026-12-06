@@ -1,52 +1,52 @@
 # Shadow rendering handoff (Forge 1.20.1)
 
-This note is an implementation handoff for the next shadow-rendering slice. It deliberately does not claim that visible shadows are implemented.
+This is a follow-up audit of the implementation at base commit `cf424d823a210bbbf695626189960d5f9e29b5ec`. It supersedes the initial checklist below: the terrain depth draw and built-in shadow sampling are now implemented in source. Do not reimplement those systems without first checking the current code.
 
-## Verified repository state at the base commit
+## Verified in source at the base commit
 
-- `DirectionalShadowCamera`, `ShadowCameraMatrices`, `ShadowCasterCulling`, `ShadowQualityPlan`, `ShadowDepthTarget`, and `ShadowPass` provide foundations.
-- `ShadowTerrainSectionSource` discovers loaded chunk-section caster buffers for solid, cutout-mipped, and cutout layers. It returns candidates; it does not issue draw calls.
-- `SceneUniformBinder.uploadShadow` can upload the four shadow camera matrices to an already-bound OptiCore program.
-- The standalone regression script is intended to compile selected pure-Java classes without Minecraft/LWJGL. Keep GPU/Minecraft imports out of those pure data/math classes.
-- The current `docs/SHADOWS-STATUS.md` is the source of truth for limitations. Recheck it whenever implementation changes.
+- `ShadowRuntime` owns the per-frame depth target, derives sun direction, gathers terrain candidates, executes the pass, publishes sampling inputs, and releases resources on disable/world unload/resource reload/resolution change.
+- `ShadowTerrainSectionSource` scans loaded view-area sections rather than only the player-visible sections.
+- `ShadowTerrainRenderer` draws existing vanilla chunk buffers with the cutout-mipped terrain shader and section-relative offsets.
+- `ShadowPass` binds the depth target, clears depth, runs the caster callback, and restores the GL state it explicitly changes.
+- `FullscreenCompositePass` accepts optional shadow inputs; the built-in composite shader performs depth comparison and 3x3 PCF.
+- The software-GL harness validates the fragment shader against an independent ray test.
+- CI compiles Forge 47.0.0, 47.2.0, and 47.4.29.
 
-## Next implementation slice: terrain depth draw
+See `docs/SHADOWS-STATUS.md` for the detailed source-level status and exact reproduction steps.
 
-Do this before entities, block entities, filtering, or shader-pack parity.
+## Actual remaining blocker: live Minecraft client validation
 
-1. **Confirm the actual Forge 47.x / Minecraft 1.20.1 vertex contract.**
-   Inspect the compiled chunk layer vertex format and the exact shader inputs used by vanilla for solid and cutout terrain. Do not assume all three caster layers share an identical vertex layout without checking.
-2. **Implement a dedicated depth-only chunk program.**
-   It must consume the actual chunk vertex attributes, apply the section/world origin transform correctly, and write depth only. Cutout layers must sample the correct block-atlas texture and apply alpha discard; otherwise leaves and plants become solid rectangles in the shadow map.
-3. **Draw the discovered candidate buffers into `ShadowDepthTarget`.**
-   Use the directional light view-projection matrix and the per-section origin. Keep the player camera frustum out of caster selection; the existing source intentionally scans the loaded view-area grid and culls against the shadow volume.
-4. **Make GL state restoration exception-safe.**
-   Capture and restore framebuffer, viewport, depth test/function/write mask, color mask, culling, polygon offset, blend, active texture, bound textures, and current shader program as applicable. Use try/finally or scoped state objects. A failure must not poison vanilla's following world pass.
-5. **Validate target lifecycle.**
-   Recreate on resolution changes; release on world unload, resource reload, disable, and failed allocation. Respect the quality plan's texture-size and memory limits. If allocation or drawing fails repeatedly, disable the experimental pass for the session and preserve the vanilla frame.
-6. **Only then bind and sample the map in the composite pass.**
-   Upload `shadowModelView`, `shadowProjection`, inverse matrices, and explicit shadow-map sampler/texture-unit bindings. Avoid claiming shader-pack compatibility until the expected OptiFine uniform names and coordinate conventions are verified against real packs.
+The latest shadow status explicitly says the pass has **not** been run in a Minecraft client. Compilation and Mesa/llvmpipe shader tests do not prove that Minecraft's chunk VertexBuffers, vanilla shader state, or real GPU drivers behave correctly.
 
-## Required automated checks
+Run the following acceptance test on Forge 1.20.1 with a real client:
 
-- Pure math tests: camera matrices, culling oracle, quality-plan limits, and matrix inversion.
-- Static/API checks: exact Forge 1.20.1 method and field names used by the render integration.
-- Packaged-JAR checks: required mixin config/classes/shaders/resources are present.
-- CI matrix: Forge 47.0.0, 47.2.0, and 47.4.29.
-- No test should label the feature "working" based only on successful compilation.
+1. Enable `experimentalShadows` and `experimentalWorldPass` in the client config/settings. Use the Overworld in daylight.
+2. Confirm the log reports a successful allocation and `Shadow pass #1: N sections / M buffers drawn`, with both N and M greater than zero.
+3. Stand near a tree/building. Confirm the ground receives a directional shadow, and that leaves/grass retain cutout silhouettes rather than casting solid cubes.
+4. Walk and rotate the camera. Shadows must remain attached to world geometry without severe swimming, flicker, or abrupt popping.
+5. Observe the sun moving. Shadows must point away from it; verify the east/west convention visually.
+6. Repeat after teleporting at least 10,000 blocks from spawn to catch precision errors.
+7. Disable the experimental world pass while leaving shadow generation enabled. The rendered scene must remain visually identical to vanilla because no composite should sample the map.
+8. Toggle shadows off/on, press F3+T, leave/rejoin the world, and change resolution. Confirm no GL errors, stale texture use, framebuffer leaks, or broken subsequent vanilla rendering.
+9. Record GPU/driver, Forge version, resolution, shadow settings, average frame time and 1% low frame time with shadows off/on, plus relevant `latest.log` lines.
 
-## Required in-game acceptance test
+Do not mark shadows as client-verified until this test is completed and its evidence is attached to the issue/PR.
 
-Use a real client/GPU with the experimental feature explicitly enabled:
+## Code-review items before or during the client test
 
-- A block casts a visible shadow onto a nearby surface.
-- A mountain behind the player still casts into the map when it is outside the player camera frustum but inside the light frustum.
-- Leaves and other cutout blocks retain their silhouette rather than casting full cubes.
-- Moving the camera by a fraction of a block does not cause severe shadow swimming.
-- Changing resolution/distance takes effect and does not leak framebuffer/texture resources.
-- Toggle off, reload resources, leave the world, and re-enter; vanilla rendering remains correct each time.
-- Record GPU, driver, resolution, shadow settings, frame-time cost, and `latest.log`.
+- Audit the interaction between raw OpenGL calls and Minecraft's `RenderSystem` cached shader/texture state. `ShadowTerrainRenderer` applies the vanilla cutout-mipped shader and changes texture/sampler state; verify the next vanilla terrain pass always rebinds all required state on supported Forge builds.
+- Confirm `ShadowPass.GlState` restores every state it changes and that `ShadowDepthTarget.Binding` restores framebuffer bindings and viewport on both success and failure.
+- Confirm cutout-mipped alpha discard is correct for all three collected layers (solid, cutout-mipped, cutout), not only leaves.
+- Confirm the 64 MiB depth budget and GL maximum texture-size handling on lower-end integrated/mobile GPUs.
+- Keep the feature disabled by default until live validation passes. Preserve the three-failure fallback.
 
-## Scope guard
+## Explicitly out of scope for this validation slice
 
-Do not mark entities, block entities, translucent casters, PCF filtering, or complete OptiFine shadow-pack parity as done in this slice. Ship terrain-only shadows as experimental only after the acceptance test passes. Keep defaults conservative/off until then.
+- Entity and block-entity shadow casters.
+- Full OptiFine shadow shader-pack compatibility and all pack-specific uniforms/samplers.
+- Additional filtering modes beyond the current built-in 3x3 PCF.
+- Performance claims without recorded measurements.
+
+## Rule for future status updates
+
+Use three separate labels: **implemented in source**, **automated/software-GL verified**, and **verified in a Minecraft client**. Never collapse these into one "complete" status.
