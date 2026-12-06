@@ -1,0 +1,60 @@
+# Water rendering: source audit and implementation plan
+
+## Audit result (2026-12-06)
+
+The current source tree has no dedicated water renderer, fluid render-type hook, water material pass, reflection pass, or water-specific shader inputs. The existing fullscreen composite is a post-process over a captured scene color/depth pair. It already has a render-thread GL program, a fullscreen triangle, typed uniforms, and scoped restoration for the composite pass; those are useful foundations, but they do not by themselves identify water pixels or provide a valid reflection source.
+
+The existing scene composite and shadow map must not be described as water rendering. No water reflections, refraction, water normals, or water-specific material handling are currently verified.
+
+## Design constraints
+
+- Keep vanilla Forge 1.20.1 fluid geometry and transparency as the fallback. Do not replace the vanilla water render layer as the first step.
+- Do not depend on Embeddium, Oculus, Sodium, or Iris.
+- Keep the feature opt-in and fail open: if a target, shader, or input is unavailable, render the original vanilla frame.
+- Avoid sampling from the same framebuffer that is being written.
+- Preserve draw/read framebuffer bindings, viewport, active texture and texture bindings, program, VAO, blend/depth/cull state, and color/depth masks on every exit path.
+- Bound all render-target dimensions and memory; resize/reload/world-unload must release resources on the render thread.
+- Do not claim OptiFine shader-pack water compatibility. That requires a broader material and multi-pass interface.
+
+## Recommended implementation sequence
+
+### 1. Establish the water capture boundary
+
+Use Forge 1.20.1 render-stage hooks to identify a reliable point after opaque terrain and before translucent fluid rendering. Capture opaque scene color and depth into a dedicated, size-matched target at that point. Verify the event ordering in a real client before adding shading. If the stage cannot provide stable inputs, stop and retain vanilla water rather than guessing.
+
+Acceptance: a debug mode can display the captured opaque color/depth without changing the normal frame; resizing, F3+T, dimension changes, and exceptions leave vanilla rendering intact.
+
+### 2. Identify water surfaces without guessing from color
+
+Add a narrow, opt-in water mask/material input sourced from the actual vanilla fluid draw boundary (or a dedicated supported hook). Do not infer water solely from blue/transparent pixel color: biome tint, stained glass, ice, fog, and other translucent blocks make that unreliable.
+
+Acceptance: mask aligns with visible water surfaces across rivers, oceans, shallow water, underwater camera, and different biome water tints. Non-water translucent blocks must not be classified as water.
+
+### 3. Add conservative screen-space reflection
+
+Only after the mask and opaque capture are verified, add a bounded screen-space reflection lookup using opaque scene color/depth. Use a low sample count and short maximum ray distance first; fade to vanilla water where the ray leaves the screen, hits invalid depth, or misses. No recursive reflections and no expensive full-resolution ray marching in the first version.
+
+Acceptance: reflection appears only on masked water, degrades smoothly at screen edges and missing data, does not create bright/black flashes, and can be disabled instantly.
+
+### 4. Add refraction and quality controls later
+
+Refraction/distortion, animated normals, roughness, underwater fog integration, and quality presets are later slices. They must each have independent toggles and measurable GPU cost. Keep a low-end preset that disables screen-space reflection.
+
+## Current blockers
+
+- No water-specific render hook or mask is present in the audited source tree.
+- The exact capture stage and availability of opaque scene color/depth must be confirmed against Forge 47.2.0 in a launched client.
+- There is no water normal/roughness source.
+- No in-game visual or performance validation has been performed.
+
+## Required client test matrix
+
+Test an unmodified vanilla-water baseline against the feature enabled, on Forge 1.20.1 / 47.2.0:
+- river, ocean, shallow water, waterfall, and underwater camera;
+- multiple biome water tints, rain, day/night, and different view distances;
+- glass and other translucent blocks adjacent to water;
+- resize, resource reload (F3+T), dimension change, world leave/rejoin;
+- low-end integrated GPU and a stronger GPU;
+- frame time and GPU memory with feature off/on.
+
+A build or software-GL shader test is not a substitute for these client checks.
