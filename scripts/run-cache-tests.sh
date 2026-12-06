@@ -60,6 +60,8 @@ javac --release 17 -Xlint:all -Werror -d "$OUT" \
   src/test/java/dev/opticore/client/shader/FullscreenCompositeSourcesSelfTest.java \
   src/test/java/dev/opticore/client/shader/ShadowSpaceMathSelfTest.java \
   src/test/java/dev/opticore/client/shader/ShadowLightDirectionSelfTest.java \
+  src/main/java/dev/opticore/client/shader/ShaderStandardMacros.java \
+  src/test/java/dev/opticore/client/shader/ShaderStandardMacrosSelfTest.java \
   src/main/java/dev/opticore/client/shader/ShadowQualityPlan.java \
   src/main/java/dev/opticore/client/shader/ShadowUniforms.java \
   src/test/java/dev/opticore/client/shader/ShadowFoundationsSelfTest.java \
@@ -139,3 +141,4 @@ java -cp "$OUT" dev.opticore.client.shader.ShadowFoundationsSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShadowLightDirectionSelfTest
 java -cp "$OUT" dev.opticore.client.shader.FullscreenCompositeSourcesSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShadowSpaceMathSelfTest
+java -cp "$OUT" dev.opticore.client.shader.ShaderStandardMacrosSelfTest
