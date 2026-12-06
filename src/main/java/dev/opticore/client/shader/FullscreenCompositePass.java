@@ -43,12 +43,33 @@ public final class FullscreenCompositePass implements AutoCloseable {
             }
         }
 
-        private static void requireFinite(float[] values, int length, String label) {
+        static void requireFinite(float[] values, int length, String label) {
             if (values == null || values.length != length) {
                 throw new IllegalArgumentException(label + " must contain " + length + " values");
             }
             for (float value : values) {
                 if (!Float.isFinite(value)) throw new IllegalArgumentException(label + " must be finite");
+            }
+        }
+    }
+
+    /**
+     * Inputs for screen-space reflections on horizontal translucent surfaces. {@code preWaterDepthTexture} is the scene
+     * depth captured before translucent geometry was drawn; {@code viewProjection} maps camera-relative world
+     * positions to clip space for the same camera that drew the scene.
+     */
+    public record ReflectionInputs(int preWaterDepthTexture, float[] viewProjection, float strength,
+                                   float rayLength, float steps, float thickness) {
+        public ReflectionInputs {
+            if (preWaterDepthTexture <= 0) throw new IllegalArgumentException("A pre-water depth texture is required");
+            ShadowInputs.requireFinite(viewProjection, 16, "view-projection");
+            viewProjection = viewProjection.clone();
+            if (!Float.isFinite(strength) || strength < 0.0f || strength > 1.0f) {
+                throw new IllegalArgumentException("Reflection strength must be between 0 and 1");
+            }
+            if (!(rayLength > 0.0f) || !Float.isFinite(rayLength) || !(steps >= 1.0f) || steps > 64.0f
+                    || !(thickness > 0.0f) || !Float.isFinite(thickness)) {
+                throw new IllegalArgumentException("Reflection ray length, steps (1-64) and thickness must be valid");
             }
         }
     }
@@ -92,6 +113,16 @@ public final class FullscreenCompositePass implements AutoCloseable {
             float exposure, float contrast, float saturation, float fogStrength,
             float[] fogColor, float fogStart, float fogEnd,
             float[] inverseProjectionMatrix, GlShaderProgram packProgram, ShadowInputs shadows) {
+        render(scene, destination, warmth, exposure, contrast, saturation, fogStrength,
+                fogColor, fogStart, fogEnd, inverseProjectionMatrix, packProgram, shadows, null);
+    }
+
+    /** Same as above; a non-null {@code reflections} also reflects the scene in horizontal translucent surfaces. */
+    public void render(GlRenderTarget scene, RenderTarget destination, float warmth,
+            float exposure, float contrast, float saturation, float fogStrength,
+            float[] fogColor, float fogStart, float fogEnd,
+            float[] inverseProjectionMatrix, GlShaderProgram packProgram, ShadowInputs shadows,
+            ReflectionInputs reflections) {
         RenderSystem.assertOnRenderThread();
         if (closed) throw new IllegalStateException("Composite pass is closed");
         if (scene == null || destination == null) throw new IllegalArgumentException("Scene and destination are required");
@@ -182,6 +213,8 @@ public final class FullscreenCompositePass implements AutoCloseable {
         int previousTexture1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL13.glActiveTexture(GL13.GL_TEXTURE2);
         int previousTexture2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL13.glActiveTexture(GL13.GL_TEXTURE3);
+        int previousTexture3 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         int previousTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 
@@ -222,6 +255,7 @@ public final class FullscreenCompositePass implements AutoCloseable {
             inverseProjection.put(inverseProjectionMatrix).flip();
             GL20.glUniformMatrix4fv(activeInverseProjectionLocation, false, inverseProjection);
             uploadShadows(activeProgram, shadows);
+            uploadReflections(activeProgram, reflections);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             GL30.glBindVertexArray(vao);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -230,6 +264,8 @@ public final class FullscreenCompositePass implements AutoCloseable {
             GL20.glUseProgram(previousProgram);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture1);
+            GL13.glActiveTexture(GL13.GL_TEXTURE3);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture3);
             GL13.glActiveTexture(GL13.GL_TEXTURE2);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture2);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -275,6 +311,25 @@ public final class FullscreenCompositePass implements AutoCloseable {
         GL20.glUniform3f(sunLocation, sun[0], sun[1], sun[2]);
         GL20.glUniform4f(paramsLocation, shadows.texelSizeUv(), shadows.worldUnitsPerTexel(),
                 shadows.depthRange(), shadows.strength());
+    }
+
+    /** Uploads the optional reflection uniforms; strength 0 whenever reflections are absent, as with shadows. */
+    private static void uploadReflections(GlShaderProgram activeProgram, ReflectionInputs reflections) {
+        int id = activeProgram.id();
+        int paramsLocation = GL20.glGetUniformLocation(id, "uReflectParams");
+        if (paramsLocation < 0) return;
+        int depthLocation = GL20.glGetUniformLocation(id, "uPreWaterDepth");
+        int viewProjectionLocation = GL20.glGetUniformLocation(id, "uViewProjection");
+        if (reflections == null || depthLocation < 0 || viewProjectionLocation < 0) {
+            GL20.glUniform4f(paramsLocation, 0.0f, 0.0f, 1.0f, 1.0f);
+            return;
+        }
+        GL13.glActiveTexture(GL13.GL_TEXTURE3);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, reflections.preWaterDepthTexture());
+        GL20.glUniform1i(depthLocation, 3);
+        uploadMatrix(viewProjectionLocation, reflections.viewProjection());
+        GL20.glUniform4f(paramsLocation, reflections.strength(), reflections.rayLength(),
+                reflections.steps(), reflections.thickness());
     }
 
     private static void uploadMatrix(int location, float[] matrix) {

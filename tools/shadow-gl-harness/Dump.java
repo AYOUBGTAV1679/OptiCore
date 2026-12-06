@@ -25,6 +25,7 @@ public class Dump {
         print("SAMPLING_VP", samplingVp);
         print("VIEW_INVERSE", Matrix4Inverse.invert(modelView));
         print("PROJ_INVERSE", Matrix4Inverse.invert(projection));
+        print("SCENE_VP", ShadowCameraMatrices.multiply(projection, modelView));
         print("PARAMS", new double[]{1.0 / res, cam.worldUnitsPerTexel(), far - near});
         // The fragment source exactly as Java ships it.
         System.out.println("FRAGMENT_BEGIN");

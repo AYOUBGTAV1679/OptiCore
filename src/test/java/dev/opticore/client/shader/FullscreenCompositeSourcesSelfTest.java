@@ -36,6 +36,18 @@ public final class FullscreenCompositeSourcesSelfTest {
         // Strength zero must short-circuit: the shadow block is guarded by uShadowParams.w.
         check(FullscreenCompositeSources.FRAGMENT.contains("uShadowParams.w > 0.0"),
                 "shadow work is skipped when strength is 0");
+        // Reflection uniforms follow the same rules as the shadow ones.
+        String wrongReflectType = FullscreenCompositeSources.FRAGMENT.replace(
+                "uniform vec4 uReflectParams;", "uniform float uReflectParams;");
+        check(!wrongReflectType.equals(FullscreenCompositeSources.FRAGMENT)
+                && !FullscreenShaderContract.validate(FullscreenCompositeSources.VERTEX, wrongReflectType).supported(),
+                "wrongly typed reflection uniform is rejected");
+        check(FullscreenCompositeSources.FRAGMENT.contains("uReflectParams.x > 0.0"),
+                "reflection work is skipped when strength is 0");
+        check(FullscreenCompositeSources.FRAGMENT.contains("viewDistance < 128.0"),
+                "distant water skips the ray march");
+        check(FullscreenCompositeSources.FRAGMENT.contains("i >= steps"),
+                "the ray march loop is bounded by the configured step count");
         System.out.println("FullscreenCompositeSourcesSelfTest: OK");
     }
 

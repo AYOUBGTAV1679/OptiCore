@@ -35,7 +35,10 @@ public final class FullscreenShaderContract {
             Map.entry("uShadowViewProjection", "mat4"),
             Map.entry("uViewInverse", "mat4"),
             Map.entry("uSunDirection", "vec3"),
-            Map.entry("uShadowParams", "vec4"));
+            Map.entry("uShadowParams", "vec4"),
+            Map.entry("uPreWaterDepth", "sampler2D"),
+            Map.entry("uViewProjection", "mat4"),
+            Map.entry("uReflectParams", "vec4"));
 
     private FullscreenShaderContract() {}
 

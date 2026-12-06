@@ -63,13 +63,14 @@ public final class ShaderWorldPassPrototype {
                 (float) skyColor.x, (float) skyColor.y, (float) skyColor.z, rain, thunder);
         refreshSelectedPackProgram();
         FullscreenCompositePass.ShadowInputs shadowInputs = shadowInputs(event, minecraft);
+        FullscreenCompositePass.ReflectionInputs reflectionInputs = WaterReflectionRuntime.inputs(event);
 
         // Skip the built-in neutral composite to avoid a full-resolution copy,
         // but never suppress a selected pack program: it may implement effects
         // that do not use OptiCore's built-in warmth/fog controls.
         if (fogStrength == 0.0f && warmth == 0.0f && exposure == 1.0f
                 && contrast == 1.0f && saturation == 1.0f && selectedPackProgram == null
-                && shadowInputs == null) {
+                && shadowInputs == null && reflectionInputs == null) {
             lastFailure = packDiagnostic;
             return;
         }
@@ -91,7 +92,7 @@ public final class ShaderWorldPassPrototype {
                         try {
                             compositePass.render(capturedScene[0], vanillaScene, warmth,
                                     exposure, contrast, saturation, fogStrength,
-                                    fogColor, fogStart, fogEnd, inverseProjection, selectedPackProgram, shadowInputs);
+                                    fogColor, fogStart, fogEnd, inverseProjection, selectedPackProgram, shadowInputs, reflectionInputs);
                         } catch (RuntimeException packFailure) {
                             // A pack may compile and link yet still fail while drawing on a
                             // particular driver. Retry with the built-in pass before giving
@@ -104,7 +105,7 @@ public final class ShaderWorldPassPrototype {
                                     ? packFailure.getClass().getSimpleName() : reason);
                             compositePass.render(capturedScene[0], vanillaScene, warmth,
                                     exposure, contrast, saturation, fogStrength,
-                                    fogColor, fogStart, fogEnd, inverseProjection, null, shadowInputs);
+                                    fogColor, fogStart, fogEnd, inverseProjection, null, shadowInputs, reflectionInputs);
                         }
                     });
 

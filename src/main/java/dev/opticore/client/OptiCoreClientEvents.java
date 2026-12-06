@@ -7,6 +7,7 @@ import dev.opticore.client.shader.SceneEnvironmentSnapshot;
 import dev.opticore.client.shader.DirectionalSunSnapshot;
 import dev.opticore.client.shader.ShaderWorldPassPrototype;
 import dev.opticore.client.shader.ShadowRuntime;
+import dev.opticore.client.shader.WaterReflectionRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.client.Minecraft;
@@ -50,6 +51,7 @@ public final class OptiCoreClientEvents {
     @SubscribeEvent
     public static void onWorldRenderPassStage(RenderLevelStageEvent event) {
         ShadowRuntime.onWorldRenderStage(event);
+        WaterReflectionRuntime.onWorldRenderStage(event);
         ShaderWorldPassPrototype.onWorldRenderStage(event);
     }
 
@@ -106,7 +108,10 @@ public final class OptiCoreClientEvents {
         Minecraft mc = Minecraft.getInstance();
         ChunkMeshCapture.setObservationEnabled(OptiCoreConfig.SHOW_CHUNK_DIAGNOSTICS.get());
         DynamicLightController.tick(mc);
-        if (mc.level == null) ShadowRuntime.onWorldUnloaded();
+        if (mc.level == null) {
+            ShadowRuntime.onWorldUnloaded();
+            WaterReflectionRuntime.onWorldUnloaded();
+        }
         if (mc.player == null || mc.level == null) return;
         ChunkRenderCache.applyConfiguredBudget();
         ChunkDiagnostics.tick(mc);

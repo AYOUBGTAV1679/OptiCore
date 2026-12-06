@@ -114,13 +114,19 @@ public class OptiCoreSettingsScreen extends Screen {
         }).bounds(right, rowY(top, 7), COLUMN_WIDTH, ROW_HEIGHT).build());
 
 
-        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.color.open"), button ->
+        int footerWidth = 96;
+        int footerLeft = center - 150;
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.footer.color"), button ->
                 minecraft.setScreen(new OptiCoreColorSettingsScreen(this)))
-                .bounds(left, height - 56, COLUMN_WIDTH, 20).build());
+                .bounds(footerLeft, height - 56, footerWidth, 20).build());
 
-        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.shadows.open"), button ->
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.footer.shadows"), button ->
                 minecraft.setScreen(new OptiCoreShadowSettingsScreen(this)))
-                .bounds(right, height - 56, COLUMN_WIDTH, 20).build());
+                .bounds(footerLeft + footerWidth + 6, height - 56, footerWidth, 20).build());
+
+        addRenderableWidget(Button.builder(Component.translatable("screen.opticore.footer.water"), button ->
+                minecraft.setScreen(new OptiCoreWaterSettingsScreen(this)))
+                .bounds(footerLeft + 2 * (footerWidth + 6), height - 56, footerWidth, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable("screen.opticore.done"), button -> onClose())
                 .bounds(center - 60, height - 28, 120, 20).build());

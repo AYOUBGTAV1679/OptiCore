@@ -1,4 +1,4 @@
-# Shadow shader GL harness
+# Shadow and water shader GL harness
 
 Runs OptiCore's **real** composite fragment shader (`FullscreenCompositeSources.FRAGMENT`) on a software OpenGL
 context and checks the shadows it draws against an independent calculation. It is not part of CI (it needs Mesa).
@@ -29,3 +29,9 @@ python3 tools/shadow-gl-harness/run_shadow_harness.py
 - `MUTATE=shift`: shifts the sampling matrix by one block -> thousands of wrong pixels.
 - `MUTATE=absolute`: feeds camera-relative positions through the camera's absolute-coordinate view matrix. This is the defect
   that existed in the first terrain depth pass (commit fa344a8) and was found by this kind of check.
+
+## Water reflections
+`python3 tools/shadow-gl-harness/run_water_harness.py` checks the reflection code in the same shader (see docs/WATER-REFLECTIONS-STATUS.md). It compares each
+visible water pixel with an independent mirrored-ray test against a box, and requires that no non-water pixel changes. `SAVE_PNG=/tmp/water` writes
+before/after images. Controls that must fail: `MUTATE=nopre` (no pre-water depth) and `MUTATE=badvp` (view matrix missing from the view-projection).
+

@@ -166,6 +166,18 @@ public final class GlRenderTarget implements AutoCloseable {
      * modifying Minecraft's source framebuffer. Color and depth must have matching sizes.
      */
     public void copySceneFrom(com.mojang.blaze3d.pipeline.RenderTarget source) {
+        copyFrom(source, GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+    }
+
+    /**
+     * Copies only the depth buffer of a vanilla target (same checks as {@link #copySceneFrom}). Used to
+     * keep the depth of the scene before translucent geometry is drawn.
+     */
+    public void copyDepthFrom(com.mojang.blaze3d.pipeline.RenderTarget source) {
+        copyFrom(source, GL11.GL_DEPTH_BUFFER_BIT);
+    }
+
+    private void copyFrom(com.mojang.blaze3d.pipeline.RenderTarget source, int mask) {
         RenderSystem.assertOnRenderThread();
         ensureOpen();
         if (source == null) throw new IllegalArgumentException("Source render target is required");
@@ -184,8 +196,7 @@ public final class GlRenderTarget implements AutoCloseable {
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, framebuffer);
-            GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height,
-                    GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+            GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, mask, GL11.GL_NEAREST);
         } finally {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
