@@ -13,8 +13,13 @@ import java.util.Objects;
  * by the caller. Exact hash comparison means a changed world can never be reported as identical (up to 64-bit collisions).
  */
 public final class RebuildRedundancyTracker {
-    public record SectionKey(String dimension, int x, int y, int z) {
+    public record SectionKey(String dimension, long worldSession, int x, int y, int z) {
         public SectionKey { Objects.requireNonNull(dimension, "dimension"); }
+
+        /** Compatibility constructor for callers without a world-session identity. */
+        public SectionKey(String dimension, int x, int y, int z) {
+            this(dimension, 0L, x, y, z);
+        }
     }
 
     public enum Outcome { FIRST, IDENTICAL, CHANGED }
