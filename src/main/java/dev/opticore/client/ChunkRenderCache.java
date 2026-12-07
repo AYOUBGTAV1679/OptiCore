@@ -160,6 +160,22 @@ public final class ChunkRenderCache {
         }
     }
 
+    /**
+     * Invalidate one dimension in one exact client-world session. Prefer this
+     * overload for world unload/dimension transitions so another open world
+     * with the same dimension key does not lose its cached entries.
+     */
+    public static void invalidateDimension(Level level) {
+        if (level == null || !level.isClientSide()) return;
+        long session = worldSession(level);
+        if (session < 0L) return;
+        CACHE.invalidateDimension(dimensionId(level.dimension()), session);
+    }
+
+    /**
+     * Global dimension invalidation for callers that intentionally invalidate
+     * the dimension across every world session (for example, global resources).
+     */
     public static void invalidateDimension(ResourceKey<Level> dimension) {
         if (dimension != null) CACHE.invalidateDimension(dimensionId(dimension));
     }
