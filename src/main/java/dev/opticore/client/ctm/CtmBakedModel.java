@@ -1,5 +1,7 @@
 package dev.opticore.client.ctm;
 
+import dev.opticore.ctm.CtmBlockIndex;
+import dev.opticore.ctm.CtmFace;
 import dev.opticore.ctm.CtmFaceTileResolver;
 import dev.opticore.ctm.CtmQuadUv;
 import dev.opticore.ctm.CtmRuleCompiler;
@@ -17,7 +19,12 @@ import net.minecraftforge.client.model.BakedModelWrapper;
 import net.minecraftforge.client.model.data.ModelData;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Wraps a block's vanilla model. getModelData (called by Forge on the chunk-compile thread with the region) works
@@ -27,22 +34,47 @@ import java.util.List;
  */
 public final class CtmBakedModel extends BakedModelWrapper<BakedModel> {
     private final String blockId;
+    /** Textures of this model that have a texture rule (fixed when the model is wrapped, which happens on every reload). */
+    private final Set<String> spriteIds;
 
-    public CtmBakedModel(BakedModel original, String blockId) {
+    public CtmBakedModel(BakedModel original, String blockId, Set<String> spriteIds) {
         super(original);
         this.blockId = blockId;
+        this.spriteIds = Set.copyOf(spriteIds);
     }
 
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
         ModelData base = super.getModelData(level, pos, state, modelData);
         try {
-            CtmRuleCompiler.CompiledRule rule = CtmRuntime.index().ruleFor(blockId);
-            if (rule == null) return base;
-            CtmLevelView view = new CtmLevelView(level, state, rule.connect() == CtmRuleCompiler.Connect.STATE);
-            int[] tiles = CtmFaceTileResolver.resolve(view, rule.faces(), pos.getX(), pos.getY(), pos.getZ());
-            if (!CtmFaceTileResolver.anyChange(tiles)) return base;
-            return base.derive().with(CtmModelData.FACE_TILES, new CtmFaceTiles(rule, tiles)).build();
+            CtmBlockIndex index = CtmRuntime.index();
+            int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+            CtmFaceTiles.Entry blockEntry = null;
+            CtmRuleCompiler.CompiledRule blockRule = index.ruleFor(blockId);
+            if (blockRule != null) {
+                int[] tiles = CtmFaceTileResolver.resolve(new CtmLevelView(level, state, blockRule.connect()), blockRule, x, y, z);
+                if (CtmFaceTileResolver.anyChange(tiles)) blockEntry = new CtmFaceTiles.Entry(blockRule, tiles);
+            }
+            Map<String, CtmFaceTiles.Entry> bySprite = null;
+            Set<String> claimed = null;
+            for (String sprite : spriteIds) {
+                CtmRuleCompiler.CompiledRule rule = index.tileRuleFor(sprite);
+                if (rule == null) continue;
+                if (claimed == null) claimed = new HashSet<>();
+                claimed.add(sprite);
+                // Only faces that really show this texture take part; the rule's own face list narrows it further.
+                String[] shown = CtmRuntime.faceSpriteNames(state);
+                Set<CtmFace> faces = EnumSet.noneOf(CtmFace.class);
+                for (CtmFace face : rule.faces()) if (sprite.equals(shown[face.ordinal()])) faces.add(face);
+                if (faces.isEmpty()) continue;
+                int[] tiles = CtmFaceTileResolver.resolve(new CtmLevelView(level, state, rule.connect()), rule, faces, x, y, z);
+                if (!CtmFaceTileResolver.anyChange(tiles)) continue;
+                if (bySprite == null) bySprite = new HashMap<>();
+                bySprite.put(sprite, new CtmFaceTiles.Entry(rule, tiles));
+            }
+            if (blockEntry == null && bySprite == null) return base;
+            return base.derive().with(CtmModelData.FACE_TILES, new CtmFaceTiles(blockEntry,
+                    bySprite == null ? Map.of() : bySprite, claimed == null ? Set.of() : claimed)).build();
         } catch (RuntimeException exception) {
             CtmRuntime.reportFailure("getModelData for " + blockId, exception);
             return base;
@@ -77,9 +109,15 @@ public final class CtmBakedModel extends BakedModelWrapper<BakedModel> {
     }
 
     private static BakedQuad rewriteQuad(BakedQuad quad, CtmFaceTiles faceTiles) {
-        int tile = faceTiles.tiles()[quad.getDirection().get3DDataValue()];
+        // Texture rules are checked first and the first match wins: a quad whose texture has a rule never falls
+        // through to the block rule, even when that texture rule left this particular face unchanged.
+        String spriteName = quad.getSprite().contents().name().toString();
+        CtmFaceTiles.Entry entry = faceTiles.bySprite().get(spriteName);
+        if (entry == null && !faceTiles.claimedSprites().contains(spriteName)) entry = faceTiles.blockEntry();
+        if (entry == null) return quad;
+        int tile = entry.tiles()[quad.getDirection().get3DDataValue()];
         if (tile < 0) return quad;
-        TextureAtlasSprite target = CtmRuntime.tileSprite(faceTiles.rule().tileIds().get(tile));
+        TextureAtlasSprite target = CtmRuntime.tileSprite(entry.rule().tileIds().get(tile));
         if (target == null) return quad;
         TextureAtlasSprite source = quad.getSprite();
         int[] vertices = CtmQuadUv.remapVertices(quad.getVertices(),

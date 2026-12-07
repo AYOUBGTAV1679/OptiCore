@@ -20,33 +20,44 @@ public final class CtmBlockIndex {
     public static final int MAX_TILE_SPRITES = 2048;
 
     private final Map<String, CompiledRule> byBlock;
+    private final Map<String, CompiledRule> bySprite;
     private final Set<String> tileIds;
     private final List<String> diagnostics;
     private final int compiledRules;
 
-    private CtmBlockIndex(Map<String, CompiledRule> byBlock, Set<String> tileIds, List<String> diagnostics, int compiledRules) {
+    private CtmBlockIndex(Map<String, CompiledRule> byBlock, Map<String, CompiledRule> bySprite, Set<String> tileIds,
+                          List<String> diagnostics, int compiledRules) {
         this.byBlock = byBlock;
+        this.bySprite = bySprite;
         this.tileIds = Collections.unmodifiableSet(tileIds);
         this.diagnostics = List.copyOf(diagnostics);
         this.compiledRules = compiledRules;
     }
 
     public static CtmBlockIndex empty() {
-        return new CtmBlockIndex(Map.of(), new LinkedHashSet<>(), List.of(), 0);
+        return new CtmBlockIndex(Map.of(), Map.of(), new LinkedHashSet<>(), List.of(), 0);
     }
 
     public static CtmBlockIndex build(CtmRuleCatalog.Snapshot snapshot) {
         Map<String, CompiledRule> byBlock = new HashMap<>();
+        Map<String, CompiledRule> bySprite = new HashMap<>();
         Set<String> tiles = new LinkedHashSet<>();
         List<String> diagnostics = new ArrayList<>(snapshot.diagnostics());
         int compiled = 0;
+        // OptiFine precedence: the highest 'weight' wins, ties fall back to file name. The snapshot is already in
+        // file-name order and the sort is stable, so equal weights keep that order.
+        List<CompiledRule> usable = new ArrayList<>();
         for (CtmRuleCatalog.Rule rule : snapshot.rules()) {
             CtmRuleCompiler.Result r = CtmRuleCompiler.compile(rule);
             if (!r.ok()) {
                 diagnostics.add(rule.resourceId() + ": not used (" + String.join("; ", r.reasons()) + ")");
                 continue;
             }
-            CompiledRule cr = r.rule();
+            usable.add(r.rule());
+        }
+        usable.sort((a, b) -> Integer.compare(b.ruleWeight(), a.ruleWeight()));
+        for (CompiledRule cr : usable) {
+            CtmRuleCatalog.Rule rule = new CtmRuleCatalog.Rule(cr.resourceId(), null, List.of());
             Set<String> newTiles = new LinkedHashSet<>(cr.tileIds());
             newTiles.removeAll(tiles);
             if (tiles.size() + newTiles.size() > MAX_TILE_SPRITES) {
@@ -62,14 +73,25 @@ public final class CtmBlockIndex {
                     claimedAny = true;
                 }
             }
+            for (String sprite : cr.spriteIds()) {
+                if (bySprite.containsKey(sprite)) {
+                    diagnostics.add(rule.resourceId() + ": tile " + sprite + " already handled by " + bySprite.get(sprite).resourceId());
+                } else {
+                    bySprite.put(sprite, cr);
+                    claimedAny = true;
+                }
+            }
             if (claimedAny) { tiles.addAll(cr.tileIds()); compiled++; }
         }
-        return new CtmBlockIndex(Map.copyOf(byBlock), tiles, diagnostics, compiled);
+        return new CtmBlockIndex(Map.copyOf(byBlock), Map.copyOf(bySprite), tiles, diagnostics, compiled);
     }
 
     /** The rule that applies to a block id such as "minecraft:glass", or null. */
     public CompiledRule ruleFor(String blockId) { return byBlock.get(blockId); }
-    public boolean isEmpty() { return byBlock.isEmpty(); }
+    /** The rule for a texture (sprite name such as "minecraft:block/sandstone"), or null. Texture rules beat block rules. */
+    public CompiledRule tileRuleFor(String spriteId) { return bySprite.get(spriteId); }
+    public boolean hasTileRules() { return !bySprite.isEmpty(); }
+    public boolean isEmpty() { return byBlock.isEmpty() && bySprite.isEmpty(); }
     public int blockCount() { return byBlock.size(); }
     public int compiledRuleCount() { return compiledRules; }
     /** Every tile resource location (no extension) that the active rules may draw. */

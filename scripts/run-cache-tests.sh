@@ -133,6 +133,8 @@ java -cp "$OUT" dev.opticore.ctm.CtmTileLayoutSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmUvRemapperSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmRuleCompilerSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmFaceTileResolverSelfTest
+java -cp "$OUT" dev.opticore.ctm.CtmMethodsSelfTest
+java -cp "$OUT" dev.opticore.ctm.GroupIdsSelfTest
 java -cp "$OUT" dev.opticore.ctm.CtmQuadUvSelfTest
 java -cp "$OUT" dev.opticore.diagnostics.DiagnosticsSelfTest
 java -cp "$OUT" dev.opticore.lang.LangConsistencySelfTest

@@ -20,10 +20,23 @@ OptiCore uses exactly that hook:
 No rule, rule not supported, tile missing from the atlas, UV outside the source sprite, non-finite data, any exception:
 the vanilla quad is kept. The first failure after a reload is logged once.
 
-## Supported subset
-`method=ctm`, 47 tiles, `matchBlocks` only, `connect=block|state`, `faces=`. Anything else (including unknown keys) makes the
-whole rule unsupported (listed in the log). Rule precedence: lexical resource id, first rule wins per block.
-Tiles are looked up relative to the rule file (`<dir>/<n>.png`).
+## Supported subset (updated 2026-12-07)
+**Methods:** `ctm` (47 tiles), `fixed`, `horizontal` (4), `vertical` (4), `top` (1), `random` (any number, with `weights`, `randomLoops`,
+`symmetry`), `repeat` (`width` x `height` tiles, `symmetry` none or opposite).
+Tile order for `horizontal` and `vertical`: no neighbour 3, one neighbour on the right (or above) 0, both 1, one on the left (or below) 2.
+`top` changes side faces only, when the block above connects. `horizontal`/`vertical` also apply to the top and bottom faces, with up = north on the
+top face and south on the bottom face. These orderings were taken from an independent implementation of the OptiFine format (Continuity), because
+OptiFine's own documentation does not list them; they have **not** been checked against OptiFine or on screen.
+
+**Matching:** `matchBlocks`, `matchTiles` (texture names such as `sandstone` -> `minecraft:block/sandstone`, `mod:name` -> `mod:block/name`), or both
+together (the rule is registered for both; texture rules are checked before block rules and the first match wins).
+**Connection:** `connect=block`, `state` or `tile` (neighbours must show the same texture on that face). **Other:** `faces`, `weight` (highest weight
+wins, ties by file name).
+
+**Rejected, and reported in the log with the reason, never approximated:** `ctm_compact`, `horizontal+vertical`, `vertical+horizontal`,
+all `overlay*` methods, `linked=true`, `innerSeams=true`, tiles produced by another rule (`matchTiles=optifine/ctm/...`), `<default>`/`<skip>` tile entries,
+and **any key not listed above** (for example `biomes`, `heights`, `name`, `connectTiles`, `ctm.N`, and the Continuity-only `resourceCondition`).
+Rejecting unknown keys is stricter than OptiFine, which ignores them, but it never applies a rule where its author restricted it.
 
 ## Off by default
 Config `experimentalConnectedTextures` (default `false`). Needs a resource reload (F3+T) after changing.
@@ -46,3 +59,13 @@ path then simply finds no tile sprites and leaves faces vanilla.
 2. Use a resource pack with `assets/minecraft/optifine/ctm/glass/glass.properties` (`method=ctm`, `tiles=0-46`, `matchBlocks=glass`)
    and tiles `0.png`..`46.png` next to it. Press F3+T. Place a 3x3 wall and a line of glass.
 3. Check `latest.log` for the `OptiCore CTM:` lines.
+
+## Real-pack rule check (rule parsing only)
+`tools/ctm-pack-check` ran the 83 rule files of Continuity's bundled Programmer Art pack through the catalog, compiler and index. As shipped, all 83 are rejected, only
+because they carry `resourceCondition` (a Continuity extension). With that key and a misspelt `matchBlock` removed, all 83 are accepted, all 3,287 tile PNGs exist, and
+39 blocks are covered (ctm 69, horizontal 10, top 4). Before this change none of them could be used at all: they all use `matchTiles`.
+
+Still **not** verified in a client: model wrapping by texture, which faces are reported by `CtmRuntime.faceSpriteNames` (only quads culled against a face count, so a
+block drawn without cull faces never connects by texture), atlas stitching of the tiles, and how any of it looks. Models that need a block state to produce quads
+(multipart blocks such as fences and panes, some mod models) are not scanned for texture rules at wrap time.
+

@@ -4,13 +4,19 @@ import com.mojang.logging.LogUtils;
 import dev.opticore.OptiCoreConfig;
 import dev.opticore.ctm.CtmBlockIndex;
 import dev.opticore.ctm.CtmRuleCatalog;
+import dev.opticore.ctm.GroupIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.model.data.ModelData;
 import org.slf4j.Logger;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,9 +30,16 @@ public final class CtmRuntime {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_LOGGED_DIAGNOSTICS = 20;
 
-    private record State(CtmBlockIndex index, ConcurrentHashMap<String, Optional<TextureAtlasSprite>> sprites) {}
+    private record State(CtmBlockIndex index, ConcurrentHashMap<String, Optional<TextureAtlasSprite>> sprites,
+                         ConcurrentHashMap<BlockState, String[]> faceSprites, GroupIds groupIds) {
+        static State of(CtmBlockIndex index) {
+            return new State(index, new ConcurrentHashMap<>(), new ConcurrentHashMap<>(), new GroupIds());
+        }
+    }
 
-    private static volatile State state = new State(CtmBlockIndex.empty(), new ConcurrentHashMap<>());
+    private static final String[] NO_SPRITES = new String[6];
+
+    private static volatile State state = State.of(CtmBlockIndex.empty());
     private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean();
 
     private CtmRuntime() {}
@@ -43,7 +56,7 @@ public final class CtmRuntime {
     /** Replaces all rule and sprite state from a fresh catalog snapshot (called on every resource reload). */
     public static void install(CtmRuleCatalog.Snapshot snapshot) {
         CtmBlockIndex index = enabled() ? CtmBlockIndex.build(snapshot) : CtmBlockIndex.empty();
-        state = new State(index, new ConcurrentHashMap<>());
+        state = State.of(index);
         FAILURE_LOGGED.set(false);
         if (!snapshot.rules().isEmpty() && enabled()) {
             LOGGER.info("OptiCore CTM: {} rule file(s) read, {} usable, {} block(s) covered",
@@ -61,6 +74,36 @@ public final class CtmRuntime {
 
     public static CtmBlockIndex index() {
         return state.index();
+    }
+
+    /**
+     * Name of the texture a block state shows on each face (index = Direction.get3DDataValue()), null where the model has
+     * no quad on that face. Only quads culled against that face count, so a face drawn without a cull face reads as
+     * "no texture" and does not connect. Cached per state until the next reload; never throws.
+     */
+    static String[] faceSpriteNames(BlockState blockState) {
+        State current = state;
+        String[] cached = current.faceSprites().get(blockState);
+        if (cached != null) return cached;
+        String[] names = new String[6];
+        try {
+            var model = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getBlockModel(blockState);
+            RandomSource random = RandomSource.create(42L);
+            for (Direction direction : Direction.values()) {
+                List<net.minecraft.client.renderer.block.model.BakedQuad> quads =
+                        model.getQuads(blockState, direction, random, ModelData.EMPTY, null);
+                if (!quads.isEmpty()) names[direction.get3DDataValue()] = quads.get(0).getSprite().contents().name().toString();
+            }
+        } catch (RuntimeException exception) {
+            names = NO_SPRITES;
+        }
+        current.faceSprites().put(blockState, names);
+        return names;
+    }
+
+    /** Small stable integer for a texture name, so equal textures compare equal as connection groups. */
+    static int groupId(String spriteName) {
+        return state.groupIds().idFor(spriteName);
     }
 
     /** Atlas sprite for a tile resource location, or null if it is not in the block atlas (face stays vanilla). */

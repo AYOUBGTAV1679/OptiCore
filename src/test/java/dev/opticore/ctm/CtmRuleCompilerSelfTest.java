@@ -36,10 +36,23 @@ public final class CtmRuleCompilerSelfTest {
                 "tiles=./x.png y.png sub/z 3-47\nmatchBlocks=stone\n"));
         check("named tiles: wrong count reported", !named.ok() && reasons(named).contains("47"));
 
-        check("method=horizontal rejected", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "method=horizontal\ntiles=0-3\nmatchBlocks=glass"))).contains("horizontal"));
-        check("matchTiles rejected", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchBlocks=glass\nmatchTiles=stone"))).contains("matchTiles"));
-        check("only matchTiles rejected", !CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchTiles=stone")).ok());
-        check("connect=tile rejected", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchBlocks=glass\nconnect=tile"))).contains("connect=tile"));
+        check("method=ctm_compact rejected", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "method=ctm_compact\ntiles=0-4\nmatchBlocks=glass"))).contains("ctm_compact"));
+        var both = CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "method=horizontal\ntiles=0-3\nmatchTiles=bookshelf\nmatchBlocks=bookshelf\nconnect=block\n"));
+        check("matchTiles together with matchBlocks is registered for both", both.ok()
+                && both.rule().blocks().equals(java.util.Set.of("minecraft:bookshelf"))
+                && both.rule().spriteIds().equals(java.util.Set.of("minecraft:block/bookshelf"))
+                && both.rule().connect() == Connect.BLOCK);
+        var tileRule = CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchTiles=stone minecraft:cobblestone mymod:ore\n"));
+        check("a matchTiles-only rule compiles", tileRule.ok());
+        check("tile names become block-atlas sprite names", tileRule.ok() && tileRule.rule().spriteIds().equals(
+                java.util.Set.of("minecraft:block/stone", "minecraft:block/cobblestone", "mymod:block/ore")));
+        check("matchTiles-only defaults to connect=tile", tileRule.ok() && tileRule.rule().connect() == Connect.TILE && tileRule.rule().blocks().isEmpty());
+        check("a path with a folder is used as given", CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchTiles=block/stone.png\n")).rule().spriteIds()
+                .equals(java.util.Set.of("minecraft:block/stone")));
+        check("another rule's output tile is reported", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchTiles=optifine/ctm/a/1.png"))).contains("another rule's output tile"));
+        check("a bad tile name is reported", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchTiles=Bad/../Name"))).contains("unsupported matchTiles entry"));
+        var tileConnect = CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchBlocks=glass\nconnect=tile"));
+        check("connect=tile accepted", tileConnect.ok() && tileConnect.rule().connect() == Connect.TILE);
         check("unknown keys make the rule unsupported", reasons(CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchBlocks=glass\nbiomes=plains"))).contains("biomes"));
         check("property-qualified block rejected", !CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchBlocks=log:axis=y")).ok());
         check("wildcard block rejected", !CtmRuleCompiler.compile(rule("minecraft:" + GLASS, "tiles=0-46\nmatchBlocks=minecraft:*")).ok());
@@ -53,13 +66,13 @@ public final class CtmRuleCompilerSelfTest {
         var snap = CtmRuleCatalog.parse(Map.of(
                 "minecraft:optifine/ctm/a/a.properties", "tiles=0-46\nmatchBlocks=glass stone\n",
                 "minecraft:optifine/ctm/b/b.properties", "tiles=0-46\nmatchBlocks=glass dirt\n",
-                "minecraft:optifine/ctm/c/c.properties", "method=horizontal\ntiles=0-3\nmatchBlocks=sand\n"));
+                "minecraft:optifine/ctm/c/c.properties", "method=ctm_compact\ntiles=0-4\nmatchBlocks=sand\n"));
         var idx = CtmBlockIndex.build(snap);
         check("first rule (lexical) wins for a shared block", idx.ruleFor("minecraft:glass").resourceId().contains("/a/"));
         check("second rule still claims its other block", idx.ruleFor("minecraft:dirt").resourceId().contains("/b/"));
         check("unsupported rule contributes nothing", idx.ruleFor("minecraft:sand") == null);
         check("shadowing and rejection are reported", idx.diagnostics().stream().anyMatch(d -> d.contains("already handled"))
-                && idx.diagnostics().stream().anyMatch(d -> d.contains("horizontal")));
+                && idx.diagnostics().stream().anyMatch(d -> d.contains("ctm_compact")));
         check("tile ids of used rules are collected once", idx.tileIds().size() == 94 && idx.compiledRuleCount() == 2 && idx.blockCount() == 3);
         check("empty index is empty", CtmBlockIndex.empty().isEmpty() && CtmBlockIndex.empty().ruleFor("minecraft:glass") == null);
 

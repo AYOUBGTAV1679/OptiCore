@@ -26,9 +26,9 @@ public final class CtmPropertiesSelfTest {
         check("connect defaults to tile with matchTiles only", q.connect.equals("tile"));
         check("wrong tile count for ctm is reported", q.unsupportedReasons().stream().anyMatch(s -> s.contains("47")));
 
-        CtmProperties h = CtmProperties.parse("method=horizontal\ntiles=0-3\nmatchBlocks=glass_pane\n");
+        CtmProperties h = CtmProperties.parse("method=ctm_compact\ntiles=0-4\nmatchBlocks=glass_pane\n");
         check("unimplemented method is reported, not silently accepted",
-                h.errors.isEmpty() && h.unsupportedReasons().stream().anyMatch(s -> s.contains("horizontal")));
+                h.errors.isEmpty() && h.unsupportedReasons().stream().anyMatch(s -> s.contains("ctm_compact")));
 
         check("missing tiles is an error", !CtmProperties.parse("matchBlocks=stone").errors.isEmpty());
         check("missing matchBlocks/matchTiles is an error", !CtmProperties.parse("tiles=0-46").errors.isEmpty());

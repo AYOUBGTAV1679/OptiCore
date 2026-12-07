@@ -32,13 +32,13 @@ public final class CtmRuleCatalogSelfTest {
         Map<String, String> mixed = Map.of(
                 "minecraft:optifine/ctm/valid.properties", valid,
                 "minecraft:optifine/ctm/unsupported.properties",
-                "method=horizontal\ntiles=0-3\nmatchBlocks=glass\n",
+                "method=ctm_compact\ntiles=0-4\nmatchBlocks=glass\n",
                 "minecraft:optifine/ctm/broken.properties", "tiles=0-46\n");
         CtmRuleCatalog.Snapshot mixedSnapshot = CtmRuleCatalog.parse(mixed);
         check("unsupported method remains visible as an invalid rule", mixedSnapshot.invalidRuleCount() == 2);
         check("unsupported reason is preserved",
                 mixedSnapshot.rules().stream().anyMatch(rule -> rule.issues().stream()
-                        .anyMatch(issue -> issue.contains("horizontal"))));
+                        .anyMatch(issue -> issue.contains("ctm_compact"))));
 
         CtmRuleCatalog.Snapshot unreadable = CtmRuleCatalog.parse(
                 java.util.Collections.singletonMap("minecraft:optifine/ctm/io.properties", null));
