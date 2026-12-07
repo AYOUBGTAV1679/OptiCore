@@ -24,7 +24,7 @@ public final class SmartChunkCacheSelfTest {
     }
     public static void main(String[] args) throws Exception {
         hitMiss(); keyDependencyIdentity(); boundaryInvalidationTargets(); lruOrder(); getRefreshesRecency(); oversizeRejected(); negativeSizeRejected(); largeBudgetAdditionDoesNotOverflow(); shrinkEvicts();
-        invalidateChunk(); invalidateChunkSession(); invalidateWorldSession(); resourceReload(); settingsChange(); replaceAccounting();
+        invalidateChunk(); invalidateChunkSession(); invalidateDimensionSession(); invalidateWorldSession(); resourceReload(); settingsChange(); replaceAccounting();
         releaseThrows(); nullArgumentsRejected(); clearReleasesAll(); concurrency();
         System.out.println("\n" + passed + " passed, " + failed + " failed");
         if (failed != 0) throw new AssertionError("Cache tests failed");
@@ -148,6 +148,23 @@ public final class SmartChunkCacheSelfTest {
                 c.get(new RenderCacheKey("overworld", 42L, 5, 6, 0, 1L, 2L, 3L)) == worldB
                         && c.get(new RenderCacheKey("overworld", 0L, 5, 6, 0, 1L, 2L, 3L)) == legacy
                         && c.currentBytes() == 11);
+    }
+    static void invalidateDimensionSession() {
+        var c = new SmartChunkCache<E>(100);
+        E worldA = new E(7), worldB = new E(9), otherDimension = new E(5), legacy = new E(3);
+        c.put(new RenderCacheKey("overworld", 41L, 2, 3, 0, 1L, 2L, 3L), worldA);
+        c.put(new RenderCacheKey("overworld", 42L, 2, 3, 0, 1L, 2L, 3L), worldB);
+        c.put(new RenderCacheKey("nether", 41L, 2, 3, 0, 1L, 2L, 3L), otherDimension);
+        c.put(k(8, 8, 0), legacy);
+        int removed = c.invalidateDimension("overworld", 41L);
+        check("dimension unload invalidates only the matching world and dimension",
+                removed == 1 && worldA.released.get() == 1
+                        && worldB.released.get() == 0 && otherDimension.released.get() == 0
+                        && legacy.released.get() == 0 && c.currentBytes() == 17);
+        check("other world sessions and dimensions remain readable",
+                c.get(new RenderCacheKey("overworld", 42L, 2, 3, 0, 1L, 2L, 3L)) == worldB
+                        && c.get(new RenderCacheKey("nether", 41L, 2, 3, 0, 1L, 2L, 3L)) == otherDimension
+                        && c.get(k(8, 8, 0)) == legacy);
     }
     static void invalidateWorldSession() {
         var c = new SmartChunkCache<E>(100);
