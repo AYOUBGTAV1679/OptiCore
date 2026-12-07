@@ -151,8 +151,13 @@ public final class ChunkMeshCapture {
         } else if (nonEmptyLayers == 0) {
             EMPTY_SECTIONS.increment(); // empty sections are trivially identical; counting them would inflate the ratio
         } else {
-            REDUNDANCY.observe(new RebuildRedundancyTracker.SectionKey(
-                    ChunkRenderCache.dimensionId(level.dimension()), chunkX, sectionY, chunkZ), accumulator);
+            dev.opticore.cache.RenderCacheKey sectionIdentity =
+                    ChunkRenderCache.key(level, chunkX, chunkZ, sectionY);
+            if (sectionIdentity != null) {
+                REDUNDANCY.observe(new RebuildRedundancyTracker.SectionKey(
+                        sectionIdentity.dimension(), sectionIdentity.worldSession(),
+                        chunkX, sectionY, chunkZ), accumulator);
+            }
         }
     }
 
