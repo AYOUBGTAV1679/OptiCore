@@ -104,6 +104,11 @@ public final class SmartChunkCache<V extends CacheEntry> {
     public int invalidateDimension(String dimension) {
         return removeIf(k -> k.dimension().equals(dimension));
     }
+    /** Remove one dimension's entries from one exact client-world session. */
+    public int invalidateDimension(String dimension, long worldSession) {
+        return removeIf(k -> k.worldSession() == worldSession
+                && k.dimension().equals(dimension));
+    }
     /** Remove all entries owned by one exact client-world session. */
     public int invalidateWorldSession(long worldSession) {
         return removeIf(k -> k.worldSession() == worldSession);
