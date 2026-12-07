@@ -50,8 +50,8 @@ Refraction/distortion, animated normals, roughness, underwater fog integration, 
 
 ## Current blockers
 
-- No water-specific render hook or mask is present in the audited source tree.
-- The exact capture stage and availability of opaque scene color/depth must be confirmed against Forge 47.2.0 in a launched client.
+- No dedicated water-specific material hook or mask is present; the current prototype heuristically identifies horizontal translucent pixels from depth and reconstructed normals.
+- The exact capture stage and availability of pre-translucent depth must be confirmed against Forge 47.2.0 in a launched client; the current software-GL harness cannot establish runtime event ordering.
 - There is no water normal/roughness source.
 - No in-game visual or performance validation has been performed.
 
@@ -85,7 +85,7 @@ These API descriptions support keeping `AFTER_BLOCK_ENTITIES` as the first candi
 4. Confirm that the candidate capture excludes water while retaining the expected opaque scene and depth. Repeat after resize, F3+T, dimension change, and world re-entry.
 5. Only then promote the candidate stage from “candidate” to “verified” and connect it to a water material mask.
 
-Do not interpret the existence of the stage constant or a successful compile as proof of framebuffer contents. Until this client test is performed, water rendering remains unimplemented and vanilla water remains the only active water path.
+Do not interpret the existence of the stage constant or a successful compile as proof of framebuffer contents. Update after source audit: the base development branch now contains an opt-in screen-space reflection prototype (`WaterReflectionRuntime` plus the fullscreen composite shader). It uses the pre-translucent depth snapshot and a depth-difference + reconstructed-normal heuristic rather than a dedicated fluid material mask. The software-GL harness and CI validate the shader path, but the exact Forge framebuffer boundary and the visuals/performance in a launched Minecraft client are still unverified. Therefore, describe this as an experimental prototype—not as a verified water renderer. Vanilla water remains the underlying fluid rendering path.
 
 API references:
 - Forge 47.2.0 Stage Javadoc: https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-47.2.0/net/minecraftforge/client/event/RenderLevelStageEvent.Stage.html
