@@ -69,6 +69,13 @@ public final class RebuildRedundancySelfTest {
         check("no repeats gives ratio 0", new RebuildRedundancyTracker(2).stats().identicalRatio() == 0.0);
         check("sections are independent", t.observe(new SectionKey("minecraft:overworld", 1, 2, 4), 42) == Outcome.FIRST
                 && t.observe(new SectionKey("minecraft:the_nether", 1, 2, 3), 42) == Outcome.FIRST);
+        SectionKey worldA = new SectionKey("minecraft:overworld", 101L, 8, 4, 9);
+        SectionKey worldB = new SectionKey("minecraft:overworld", 202L, 8, 4, 9);
+        check("same dimension and section in a different world session starts a fresh baseline",
+                t.observe(worldA, 77) == Outcome.FIRST
+                        && t.observe(worldB, 77) == Outcome.FIRST
+                        && t.observe(worldA, 77) == Outcome.IDENTICAL
+                        && t.observe(worldB, 78) == Outcome.CHANGED);
 
         var lru = new RebuildRedundancyTracker(2);
         SectionKey a1 = new SectionKey("d", 1, 0, 0), a2 = new SectionKey("d", 2, 0, 0), a3 = new SectionKey("d", 3, 0, 0);
