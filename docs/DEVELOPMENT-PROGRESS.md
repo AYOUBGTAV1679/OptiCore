@@ -180,7 +180,7 @@ Branch built on `development/shaderpack-root-include-compat` and merged with `de
 | `532cee7` | Merge of `lighting-ctm-core` (standard shader macros) | success |
 | `cf424d8` | Shadows settings screen (en/ar) | success |
 | `81253e7`, `14983b7` | Screen-space water reflections, Water settings screen, `.gitignore` | success |
-| CTM patch (`0001-...patch`, not pushed) | ctm/fixed/horizontal/vertical/top/random/repeat, `matchTiles`, `connect=tile`, rule weight, thread-safe texture group ids | **not run in CI** (push access lost) |
+| `d476865` | ctm/fixed/horizontal/vertical/top/random/repeat, `matchTiles`, `connect=tile`, rule weight, thread-safe texture group ids (rebased on the other session's cache commits up to `d6dff89`) | success (run 49141979731 on `90f8f8b`) |
 
 ### Honest status per subsystem
 | Subsystem | State | Verified | Not verified |
@@ -188,7 +188,7 @@ Branch built on `development/shaderpack-root-include-compat` and merged with `de
 | Shader engine | Standard macros, includes, options, fallbacks from the other sessions | Standalone tests, CI compile | Real shader packs in a client |
 | Shadows | Depth pass, sampling, settings, en/ar | Tests; real shader on software GL vs an independent ray test; CI compile | In-game look, GL-state leaks, cost; entity/block-entity casters missing |
 | Water | Screen-space reflections on flat translucent surfaces | Tests; real shader on software GL (box reflection 47/6812 differ, no change off-water); CI compile | In-game look, stage order, cost; no waves, screen-space only |
-| CTM | 7 methods, texture matching, texture connection | 13,265 + existing suites; 83/83 real rule files accepted (2 non-OptiFine keys removed), 3,287 tile PNGs present | Everything in the Minecraft layer (model wrapping, sprite lookup, stitching) is uncompiled here and unseen on screen; ctm_compact and combined methods missing |
+| CTM | 7 methods, texture matching, texture connection | 13,265 + existing suites; 83/83 real rule files accepted (2 non-OptiFine keys removed), 3,287 tile PNGs present | The Minecraft layer (model wrapping, sprite lookup, stitching) compiles on Forge in CI but has never run in a client or been seen on screen; ctm_compact and combined methods missing |
 | Dynamic lighting | Sources, selection, scheduler, mixin (other session) | Standalone tests, mixin config check, CI compile | Any in-game behaviour; item/mob models are not brightened (EntityRenderer path not hooked) |
 | Chunk mesh cache | **No reuse exists.** Bounded cache owner, invalidation, redundancy telemetry | Standalone tests | Real identical-rebuild ratios (needs a play session with Chunk Diagnostics on); a complete input fingerprint does not exist |
 | Settings / language | Shadows and Water screens, footer, en/ar keys, language test | Language consistency test | Layout on small GUI scales, Arabic rendering in game |
@@ -197,6 +197,6 @@ Overall: roughly a third of the mission by effort; the live-client verification 
 Mesh reuse is deliberately not started: the repository's own rules forbid skipping vanilla compilation before reuse is proven safe, and the measurements that would justify it have not been taken.
 
 ### Next
-1. Apply and push the CTM patch, read the CI result, fix compile errors if any.
+1. (Done) CTM commit pushed and compiled in CI.
 2. Human in-game pass for shadows, water, CTM, dynamic light (procedures in the matching docs).
 3. Then, in order: entity shadow casters; entity-light path for dynamic lighting; mesh-cache fingerprint only after the telemetry ratios are known.
