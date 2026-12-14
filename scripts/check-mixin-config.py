@@ -117,4 +117,21 @@ controller = (root / "src/main/java/dev/opticore/client/DynamicLightController.j
 assert "<< 4, false)" not in controller and "setSectionDirty(sx << 4" not in controller, (
     "setSectionDirty takes section coordinates; never scale them back to block coordinates"
 )
+entity_source = (root / "src/main/java/dev/opticore/mixin/EntityRendererDynamicLightMixin.java").read_text(encoding="utf-8")
+assert "EntityRendererDynamicLightMixin" in client_mixins, "Entity dynamic-light Mixin must be registered as client-only"
+assert "getBlockLightLevel(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;)I" in entity_source, (
+    "Entity dynamic-light Mixin must hook EntityRenderer.getBlockLightLevel"
+)
+assert entity_source.count("require = 0") == 1 and "require = 1" not in entity_source, (
+    "Entity dynamic-light injector must stay optional"
+)
+assert entity_source.index("snapshot.isEmpty()") < entity_source.index("snapshot.lightAt("), (
+    "Entity dynamic-light hot path must return before doing any work when no source is active"
+)
+assert "OptiCoreConfig" not in entity_source and "Minecraft.getInstance()" not in entity_source, (
+    "Entity dynamic-light hot path must not read config or the Minecraft singleton"
+)
+assert "dynamicBlock <= vanillaBlock" in entity_source and "DynamicLightBlend.blockLightLevel" in entity_source, (
+    "Entity dynamic light may only raise block light"
+)
 print("Dynamic-light Mixin and controller checks: OK")

@@ -12,7 +12,8 @@
     "ChunkRebuildCaptureMixin",
     "RenderChunkRegionAccessor",
     "LevelRendererViewAreaAccessor",
-    "LevelRendererDynamicLightMixin"
+    "LevelRendererDynamicLightMixin",
+    "EntityRendererDynamicLightMixin"
   ],
   "injectors": {
     "defaultRequire": 1

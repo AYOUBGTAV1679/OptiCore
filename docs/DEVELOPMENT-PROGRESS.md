@@ -205,3 +205,7 @@ Mesh reuse is deliberately not started: the repository's own rules forbid skippi
 Added `ShadowEntityPass`, `ShadowBoxMesh`, `ShadowEntityShaders`, `ShadowCasterBudget`, the `shadowEntities` option and settings toggle. Verified by 47,641 standalone checks and the GL harness (real shader and mesh);
 Minecraft-side collection and drawing compile in CI only if the CI run for the commit is green, and have never run in a client. The Shadows row above still applies, minus "entity/block-entity casters missing" (now boxes only).
 
+### Update: entity lighting for dynamic lighting
+`EntityRendererDynamicLightMixin` (entities and dropped items now take dynamic light), `DynamicLightBlend`, mixin-check assertions with three failure controls. Dynamic lighting row above: the
+"item/mob models are not brightened" gap is closed in code; it is unverified in a client, and a wrong descriptor would be silent (see docs/DYNAMIC-LIGHTING.md for the check).
+
