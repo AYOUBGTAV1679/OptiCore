@@ -200,3 +200,8 @@ Mesh reuse is deliberately not started: the repository's own rules forbid skippi
 1. (Done) CTM commit pushed and compiled in CI.
 2. Human in-game pass for shadows, water, CTM, dynamic light (procedures in the matching docs).
 3. Then, in order: entity shadow casters; entity-light path for dynamic lighting; mesh-cache fingerprint only after the telemetry ratios are known.
+
+### Update: entity and block-entity shadow casters (approximate boxes)
+Added `ShadowEntityPass`, `ShadowBoxMesh`, `ShadowEntityShaders`, `ShadowCasterBudget`, the `shadowEntities` option and settings toggle. Verified by 47,641 standalone checks and the GL harness (real shader and mesh);
+Minecraft-side collection and drawing compile in CI only if the CI run for the commit is green, and have never run in a client. The Shadows row above still applies, minus "entity/block-entity casters missing" (now boxes only).
+

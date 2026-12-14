@@ -33,7 +33,11 @@ public final class ShadowRuntime {
 
     /** What the last frame did, for diagnostics and the settings screen. */
     public record Status(boolean rendered, String reason, int resolution,
-                         int sectionsDrawn, int buffersDrawn, double cpuMillis) {}
+                         int sectionsDrawn, int buffersDrawn, double cpuMillis, int casterBoxes) {
+        public Status(boolean rendered, String reason, int resolution, int sectionsDrawn, int buffersDrawn, double cpuMillis) {
+            this(rendered, reason, resolution, sectionsDrawn, buffersDrawn, cpuMillis, 0);
+        }
+    }
 
     /** What the composite pass needs to sample this frame's depth map. */
     public record Sampling(ShadowDepthTarget target, float[] shadowViewProjection, float[] sunDirection,
@@ -137,10 +141,15 @@ public final class ShadowRuntime {
                 cameraPosition.x, cameraPosition.y, cameraPosition.z);
 
         ShadowTerrainRenderer.DrawStats[] drawn = new ShadowTerrainRenderer.DrawStats[1];
-        ShadowPass.Result result = ShadowPass.execute(target, snappedView, projection,
-                lightViewProjection -> drawn[0] = ShadowTerrainRenderer.draw(
-                        sections.candidates(), snappedView, projection,
-                        camera.centerX(), camera.centerY(), camera.centerZ()));
+        int[] casterBoxes = new int[1];
+        ShadowPass.Result result = ShadowPass.execute(target, snappedView, projection, lightViewProjection -> {
+            drawn[0] = ShadowTerrainRenderer.draw(sections.candidates(), snappedView, projection,
+                    camera.centerX(), camera.centerY(), camera.centerZ());
+            if (OptiCoreConfig.SHADOW_ENTITIES.get()) {
+                casterBoxes[0] = ShadowEntityPass.draw(level, cameraPosition, camera, plan,
+                        event.getPartialTick(), lightViewProjection);
+            }
+        });
         double millis = (System.nanoTime() - started) / 1.0e6;
         if (!result.successful() || drawn[0] == null) {
             recordFailure(result.successful() ? "no draw statistics" : result.diagnostic());
@@ -153,7 +162,7 @@ public final class ShadowRuntime {
                 new float[] {(float) sun.x(), (float) sun.y(), (float) sun.z()},
                 1.0f / plan.resolution(), (float) camera.worldUnitsPerTexel(),
                 (float) (plan.far() - plan.near()), (float) sun.fade());
-        status = new Status(true, "ok", plan.resolution(), drawn[0].sections(), drawn[0].buffers(), millis);
+        status = new Status(true, "ok", plan.resolution(), drawn[0].sections(), drawn[0].buffers(), millis, casterBoxes[0]);
         passCount++;
         if (passCount == 1L || passCount % 1200L == 0L) {
             LOGGER.info("[OptiCore] Shadow pass #{}: {} sections / {} buffers drawn ({} candidates, {} scanned), {} ms CPU",
@@ -193,6 +202,7 @@ public final class ShadowRuntime {
     }
 
     private static void closeNow() {
+        ShadowEntityPass.release();
         latestUniforms = null;
         latestSampling = null;
         if (target != null) {

@@ -35,3 +35,7 @@ python3 tools/shadow-gl-harness/run_shadow_harness.py
 visible water pixel with an independent mirrored-ray test against a box, and requires that no non-water pixel changes. `SAVE_PNG=/tmp/water` writes
 before/after images. Controls that must fail: `MUTATE=nopre` (no pre-water depth) and `MUTATE=badvp` (view matrix missing from the view-projection).
 
+## Entity casters
+`ENTITY_PATH=1 python3 tools/shadow-gl-harness/run_shadow_harness.py` draws the occluder box into the shadow map through `ShadowEntityShaders` and `ShadowBoxMesh` (via `DumpMesh.java`)
+with front-face culling enabled, then runs the same ground-pixel comparison. Control: `MUTATE=nobox` (box not drawn) must fail.
+

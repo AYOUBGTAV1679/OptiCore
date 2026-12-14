@@ -3,7 +3,7 @@
 ## Current status: shadows are implemented end to end, verified on software GL, NOT yet run in Minecraft
 With `experimentalShadows` **and** `experimentalWorldPass` enabled, OptiCore renders the sun's terrain depth map every frame and the built-in
 composite pass darkens sun-shadowed surfaces (strength `shadowStrength`, fading out as the sun nears the horizon and in rain).
-Not done: entities and block entities do not cast shadows; shader packs only get shadows if their composite declares the optional
+Entities and block entities can cast **approximate** shadows (bounding boxes, option `shadowEntities`, off by default; see the end of this file). Not done: real entity-model shadows; shader packs only get shadows if their composite declares the optional
 `uShadowMap`/`uShadowViewProjection`/`uViewInverse`/`uSunDirection`/`uShadowParams` uniforms; settings are in the Shadows (Experimental) screen opened from the main OptiCore settings (English and Arabic; the live status line comes from `ShadowRuntime.status()`).
 
 What is verified, and how (details at the end of this file):
@@ -91,3 +91,24 @@ No performance claim is made.
 3. In a real client (the part still owed): set both options to true, stand on grass near a tree or building in daylight. Expect darker areas on the
    ground opposite the sun that follow the sun through the day and stay fixed in the world when you walk (no swimming or shimmering). Check at the
    spawn, and again after teleporting 10,000+ blocks away. Report: wrong-side shadows (sun convention), light leaking under blocks, acne/stripes, flicker, cost.
+
+## Entity and block-entity shadows (approximate, off by default)
+Option `shadowEntities` (also in the Shadows screen). After the terrain, `ShadowEntityPass` draws bounding boxes into the same depth map:
+- Entities: `entitiesForRendering()`, skipping removed, invisible and spectator entities and anything smaller than 0.1 in every axis; the box is interpolated with the
+  partial tick. Nearest 256 inside the shadow volume (`ShadowCasterCulling`, `ShadowCasterBudget`).
+- Block entities: loaded chunks around the camera, only those with their own renderer (chests, signs, beds, banners, heads, enchanting tables...), as their block cell.
+  Nearest 128. Block entities without a renderer are already in the terrain mesh.
+- Geometry: `ShadowBoxMesh` (12 outward counter-clockwise triangles per box, written relative to the shadow centre in double precision) drawn with `ShadowEntityShaders`
+  (position only) through a small VAO/VBO; program, vertex array and array buffer bindings are restored. Three consecutive failures switch only this pass off.
+
+**Limits, by design:** a mob casts a box, not its shape; rotated or large entities (boats, ender dragons) are coarse; held items, armour and entity animations are ignored.
+Real entity-model shadows would need the entity render pipeline inside a depth pass and were not attempted.
+
+**Verified:** standalone tests (`ShadowEntityCastersSelfTest`: mesh extents, outward winding of all 12 triangles over 200 random boxes, centre-relative precision at 30 million blocks,
+rejection of bad input, nearest-N budget); `ENTITY_PATH=1 python3 tools/shadow-gl-harness/run_shadow_harness.py` draws the occluder through the real shader and mesh with
+front-face culling on (325 of 177,472 ground pixels differ, all on shadow edges, at the three world positions; `MUTATE=nobox` must fail and does: 17,414 wrong); CI compile.
+**Not verified:** anything in a client: entity iteration, block-entity lookup, GL state afterwards, frame cost with many entities.
+
+In-game check: enable `shadowEntities` with the other two options, stand beside a chest, a sign and a pig in daylight. Expect a block-shaped shadow under each, moving smoothly with the pig;
+no flicker, nothing else changing, and frame time not collapsing in a farm with hundreds of animals (only the nearest 256 are drawn).
+

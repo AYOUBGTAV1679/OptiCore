@@ -46,6 +46,11 @@ public final class OptiCoreShadowSettingsScreen extends Screen {
             button.setMessage(strengthText());
         }).bounds(center - 150, y + 84, 300, 22).build());
 
+        addRenderableWidget(Button.builder(entitiesText(), button -> {
+            OptiCoreConfig.SHADOW_ENTITIES.set(!OptiCoreConfig.SHADOW_ENTITIES.get());
+            button.setMessage(entitiesText());
+        }).bounds(center - 150, y + 112, 300, 22).build());
+
         addRenderableWidget(Button.builder(Component.translatable("screen.opticore.done"),
                 button -> onClose()).bounds(center - 60, height - 32, 120, 20).build());
     }
@@ -67,6 +72,11 @@ public final class OptiCoreShadowSettingsScreen extends Screen {
     private static Component enableText() {
         return Component.translatable("screen.opticore.shadows.enable", Component.translatable(
                 OptiCoreConfig.ENABLE_EXPERIMENTAL_SHADOWS.get() ? "screen.opticore.on" : "screen.opticore.off"));
+    }
+
+    private static Component entitiesText() {
+        return Component.translatable("screen.opticore.shadows.entities", Component.translatable(
+                OptiCoreConfig.SHADOW_ENTITIES.get() ? "screen.opticore.on" : "screen.opticore.off"));
     }
 
     private static Component resolutionText() {
@@ -91,7 +101,7 @@ public final class OptiCoreShadowSettingsScreen extends Screen {
                 center, 38, 0xFFC857);
         super.render(graphics, mouseX, mouseY, partialTick);
 
-        int textY = 60 + 84 + 32;
+        int textY = 60 + 112 + 32;
         if (OptiCoreConfig.ENABLE_EXPERIMENTAL_SHADOWS.get() && !OptiCoreConfig.ENABLE_EXPERIMENTAL_WORLD_PASS.get()) {
             graphics.drawCenteredString(font, Component.translatable("screen.opticore.shadows.needs_world_pass"),
                     center, textY, 0xFF7777);
@@ -101,6 +111,7 @@ public final class OptiCoreShadowSettingsScreen extends Screen {
         Component statusText = status.rendered()
                 ? Component.translatable("screen.opticore.shadows.status_active", status.sectionsDrawn(),
                         String.format(Locale.ROOT, "%.1f", status.cpuMillis()))
+                        .append(Component.translatable("screen.opticore.shadows.status_boxes", status.casterBoxes()))
                 : Component.translatable("screen.opticore.shadows.status_inactive");
         graphics.drawCenteredString(font, statusText, center, textY, status.rendered() ? 0x77DD77 : 0xAAAAAA);
     }

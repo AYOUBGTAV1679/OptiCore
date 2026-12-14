@@ -17,6 +17,7 @@ public final class OptiCoreConfig {
     public static final ForgeConfigSpec.IntValue SHADOW_RESOLUTION;
     public static final ForgeConfigSpec.IntValue SHADOW_DISTANCE;
     public static final ForgeConfigSpec.DoubleValue SHADOW_STRENGTH;
+    public static final ForgeConfigSpec.BooleanValue SHADOW_ENTITIES;
     public static final ForgeConfigSpec.BooleanValue ENABLE_EXPERIMENTAL_WATER_REFLECTIONS;
     public static final ForgeConfigSpec.IntValue WATER_REFLECTION_QUALITY;
     public static final ForgeConfigSpec.DoubleValue WATER_REFLECTION_STRENGTH;
@@ -62,6 +63,8 @@ public final class OptiCoreConfig {
                 .defineInRange("shadowDistance", 96, 16, 512);
         SHADOW_STRENGTH = builder.comment("How dark sun shadows are drawn by the experimental world pass (0 hides them). Shadows are only visible when both experimentalShadows and experimentalWorldPass are enabled.")
                 .defineInRange("shadowStrength", 0.5D, 0.0D, 1.0D);
+        SHADOW_ENTITIES = builder.comment("EXPERIMENTAL: let entities and block entities (chests, signs, beds, banners, heads) cast shadows. They are approximated by their bounding boxes, so a mob casts a box. Up to 256 entities and 128 block entities, nearest first. Off by default.")
+                .define("shadowEntities", false);
         ENABLE_EXPERIMENTAL_WATER_REFLECTIONS = builder.comment("EXPERIMENTAL: screen-space reflections on water, ice and other horizontal translucent surfaces. Needs experimentalWorldPass, Fast or Fancy graphics (not Fabulous), and costs one extra depth copy per frame plus a ray march on those pixels. Reflects only what is on screen; everything else falls back to the sky colour.")
                 .define("experimentalWaterReflections", false);
         WATER_REFLECTION_QUALITY = builder.comment("Reflection ray march quality: 1 = low (16 steps), 2 = medium (32), 3 = high (48).")

@@ -94,5 +94,7 @@
   "screen.opticore.water.state.in_fluid": "الكاميرا داخل سائل",
   "screen.opticore.water.state.needs_world_pass": "بانتظار تأثير العالم التجريبي",
   "screen.opticore.water.state.failed": "توقف بعد خطأ (راجع السجل)",
-  "screen.opticore.water.state.no_world": "لا يوجد عالم محمّل"
+  "screen.opticore.water.state.no_world": "لا يوجد عالم محمّل",
+  "screen.opticore.shadows.entities": "ظلال الكيانات (صناديق تقريبية): %s",
+  "screen.opticore.shadows.status_boxes": " | %s صندوق كيان"
 }

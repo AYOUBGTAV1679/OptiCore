@@ -61,6 +61,8 @@ def run(ctx, P, label):
     ground = np.array([[P[0]-60,ground_y,P[2]-60],[P[0]+60,ground_y,P[2]-60],[P[0]+60,ground_y,P[2]+60],
                        [P[0]-60,ground_y,P[2]-60],[P[0]+60,ground_y,P[2]+60],[P[0]-60,ground_y,P[2]+60]], float)
     tris = np.vstack([ground, box_triangles(box_lo, box_hi)])
+    ground_only = ground
+    lo_hi = (box_lo, box_hi)
 
     # Camera at P looking at the area just in front of the box, with view-bob translation baked in.
     V = lookat((0, 0, 0), (box_lo + box_hi) / 2 - P + np.array([-3.0, -2.0, 0.0]))
@@ -104,7 +106,34 @@ def run(ctx, P, label):
     # Shadow map: depth only, positions relative to the snapped centre (what ChunkOffset provides in game).
     shadow_tex = ctx.depth_texture((RES, RES)); shadow_tex.compare_func = ""
     shadow_tex.filter = (moderngl.NEAREST, moderngl.NEAREST); shadow_tex.repeat_x = False; shadow_tex.repeat_y = False
-    draw(ctx.framebuffer(depth_attachment=shadow_tex), shadow_proj @ snapped_view, snapped_center, (RES, RES))
+    if os.environ.get("ENTITY_PATH"):
+        # The ground is drawn as terrain; the box goes through OptiCore's entity shader and ShadowBoxMesh with
+        # front-face culling on, as ShadowPass sets it up in the game.
+        shadow_fbo = ctx.framebuffer(depth_attachment=shadow_tex)
+        full = tris; tris = ground_only
+        draw(shadow_fbo, shadow_proj @ snapped_view, snapped_center, (RES, RES))
+        tris = full
+        box = np.concatenate([lo_hi[0], lo_hi[1], snapped_center])
+        mesh_out = subprocess.run(["java", "-cp", CLASSES + os.pathsep + DUMP_DIR, "DumpMesh"],
+                                  input=" ".join(map(repr, box.tolist())), capture_output=True, text=True)
+        if mesh_out.returncode != 0: print(mesh_out.stderr); sys.exit(2)
+        mesh = None; ev = []; ef = []; mode = None
+        for line in mesh_out.stdout.splitlines():
+            if line.startswith("MESH "): mesh = np.array([float(x) for x in line.split()[1:]], "f4")
+            elif line in ("VERTEX_BEGIN", "FRAGMENT_BEGIN"): mode = line.split("_")[0]
+            elif line in ("VERTEX_END", "FRAGMENT_END"): mode = None
+            elif mode == "VERTEX": ev.append(line)
+            elif mode == "FRAGMENT": ef.append(line)
+        entity_prog = ctx.program(vertex_shader="\n".join(ev), fragment_shader="\n".join(ef))
+        entity_prog["uShadowViewProjection"].write(np.array((shadow_proj @ snapped_view).T, "f4").tobytes())
+        entity_vao = ctx.vertex_array(entity_prog, [(ctx.buffer(mesh.tobytes()), "3f", "Position")])
+        shadow_fbo.use(); ctx.viewport = (0, 0, RES, RES)
+        ctx.enable(moderngl.DEPTH_TEST); ctx.enable(moderngl.CULL_FACE); ctx.cull_face = "front"
+        if os.environ.get("MUTATE") != "nobox":   # control: without the box the shadow must be missing
+            entity_vao.render(moderngl.TRIANGLES)
+        ctx.disable(moderngl.CULL_FACE)
+    else:
+        draw(ctx.framebuffer(depth_attachment=shadow_tex), shadow_proj @ snapped_view, snapped_center, (RES, RES))
 
     # Scene: colour + depth, positions relative to the camera (as vanilla draws them).
     color_tex = ctx.texture((W, H), 4); scene_depth = ctx.depth_texture((W, H)); scene_depth.compare_func = ""
@@ -155,7 +184,8 @@ def run(ctx, P, label):
     return n_robust, n_shadow, n_wrong
 
 if __name__ == "__main__":
-    subprocess.run(["javac", "-cp", CLASSES, "-d", DUMP_DIR, str(pathlib.Path(__file__).with_name("Dump.java"))], check=True)
+    for java_file in ("Dump.java", "DumpMesh.java"):
+        subprocess.run(["javac", "-cp", CLASSES, "-d", DUMP_DIR, str(pathlib.Path(__file__).with_name(java_file))], check=True)
     ctx = moderngl.create_standalone_context(backend="egl", require=330)
     print("GL:", ctx.info["GL_RENDERER"])
     failed = False

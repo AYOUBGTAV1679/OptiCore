@@ -94,5 +94,7 @@
   "screen.opticore.water.state.in_fluid": "camera is inside a fluid",
   "screen.opticore.water.state.needs_world_pass": "waiting for the experimental world pass",
   "screen.opticore.water.state.failed": "stopped after an error (see the log)",
-  "screen.opticore.water.state.no_world": "no world loaded"
+  "screen.opticore.water.state.no_world": "no world loaded",
+  "screen.opticore.shadows.entities": "Entity Shadows (approximate boxes): %s",
+  "screen.opticore.shadows.status_boxes": " | %s entity boxes"
 }
