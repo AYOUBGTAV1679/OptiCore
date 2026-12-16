@@ -56,6 +56,9 @@ javac --release 17 -Xlint:all -Werror -d "$OUT" \
   src/main/java/dev/opticore/client/shader/DirectionalShadowCamera.java \
   src/main/java/dev/opticore/client/shader/ShadowCasterCulling.java \
   src/main/java/dev/opticore/client/shader/ShadowLightDirection.java \
+  src/main/java/dev/opticore/client/shader/ShaderConditionals.java \
+  src/test/java/dev/opticore/client/shader/ShaderConditionalsSelfTest.java \
+  src/test/java/dev/opticore/client/shader/ShaderIncludeConditionalsSelfTest.java \
   src/main/java/dev/opticore/client/shader/ShadowBoxMesh.java \
   src/main/java/dev/opticore/client/shader/ShadowEntityShaders.java \
   src/main/java/dev/opticore/client/shader/ShadowCasterBudget.java \
@@ -150,3 +153,5 @@ java -cp "$OUT" dev.opticore.client.shader.FullscreenCompositeSourcesSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShadowSpaceMathSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShaderStandardMacrosSelfTest
 java -cp "$OUT" dev.opticore.client.shader.ShadowEntityCastersSelfTest
+java -cp "$OUT" dev.opticore.client.shader.ShaderConditionalsSelfTest
+java -cp "$OUT" dev.opticore.client.shader.ShaderIncludeConditionalsSelfTest

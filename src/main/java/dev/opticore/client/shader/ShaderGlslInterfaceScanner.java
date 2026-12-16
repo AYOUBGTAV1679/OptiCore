@@ -42,7 +42,9 @@ public final class ShaderGlslInterfaceScanner {
         if (source == null || source.isEmpty()) return Summary.empty();
         boolean truncated = source.length() > MAX_SOURCE_CHARS;
         String bounded = truncated ? source.substring(0, MAX_SOURCE_CHARS) : source;
-        String code = maskCommentsAndStrings(bounded);
+        // Look only at code a compiler would see: branches that are certainly dead (#if 0, the other side of an #if/#else that
+        // is decided, a second pass through an include guard) must not count as declarations. Undecided regions stay.
+        String code = maskCommentsAndStrings(ShaderConditionals.stripInactive(bounded, ShaderConditionals.defaultMacros()));
         List<Declaration> uniforms = new ArrayList<>(), samplers = new ArrayList<>();
         List<Declaration> inputs = new ArrayList<>(), outputs = new ArrayList<>();
         Set<String> names = new TreeSet<>(), duplicates = new TreeSet<>();

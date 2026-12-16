@@ -209,3 +209,8 @@ Minecraft-side collection and drawing compile in CI only if the CI run for the c
 `EntityRendererDynamicLightMixin` (entities and dropped items now take dynamic light), `DynamicLightBlend`, mixin-check assertions with three failure controls. Dynamic lighting row above: the
 "item/mob models are not brightened" gap is closed in code; it is unverified in a client, and a wrong descriptor would be silent (see docs/DYNAMIC-LIGHTING.md for the check).
 
+### Update: conditional-aware shader includes, real shader pack survey
+`ShaderConditionals` evaluates `#if/#ifdef/#elif/#else/#endif` and `#define/#undef` (three-valued, bounded nesting). The include expander skips includes in dead branches and the interface scanner ignores dead text.
+On Photon this removed seven false rejections (227 to 234 of 234 programs). `tools/shader-pack-survey` compiles every program of two real packs with glslang: 88% and 87% of the stages that carry a `#version` compile; the rest are
+loader-specific or pack defects (docs/SHADER-PACK-SURVEY.md). Gap found, not fixed: `program.<name>.enabled` in `shaders.properties` is ignored (78 lines in Photon).
+

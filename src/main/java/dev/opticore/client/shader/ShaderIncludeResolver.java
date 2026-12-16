@@ -19,6 +19,14 @@ import java.util.zip.ZipFile;
 /**
  * Bounded include expander for shader sources. It deliberately accepts only
  * safe paths inside the pack's shaders directory and never extracts archives.
+ *
+ * <p>Preprocessor conditionals are evaluated while expanding (see {@link ShaderConditionals}): an {@code #include} inside a
+ * branch that is certainly not compiled is not expanded and is replaced by an empty line, so
+ * {@code #if defined IS_IRIS / #include "a" / #else / #include "b" / #endif} expands only the branch a compiler would take
+ * (OptiFine does not define IS_IRIS), and a missing file in a dead branch is not an error. When a condition cannot be decided
+ * both branches are expanded, as before. The conditional lines themselves are kept, so the compiler still makes the real
+ * decision. Decisions use OptiFine's standard macros for Minecraft 1.20.1 and the pack's own defines, not the user's
+ * option overrides.</p>
  */
 public final class ShaderIncludeResolver {
     private static final int MAX_DEPTH = 16;
@@ -63,6 +71,8 @@ public final class ShaderIncludeResolver {
         private final List<String> errors = new ArrayList<>();
         private int totalBytes;
         private boolean truncated;
+        /** One macro table for the whole translation unit: defines in an included file affect conditions after it. */
+        private final ShaderConditionals conditionals = new ShaderConditionals(ShaderConditionals.defaultMacros());
 
         private Resolver(Path pack, boolean archive) {
             this.pack = pack.toAbsolutePath().normalize();
@@ -90,11 +100,32 @@ public final class ShaderIncludeResolver {
             stack.push(name);
             try {
                 String[] lines = source.split("(?<=\\n)", -1);
-                for (String line : lines) {
-                    String body = line.endsWith("\n") ? line.substring(0, line.length() - 1) : line;
-                    if (body.endsWith("\r")) body = body.substring(0, body.length() - 1);
+                for (int i = 0; i < lines.length; i++) {
+                    String line = lines[i];
+                    String body = ShaderConditionals.trimEol(line);
                     Matcher matcher = INCLUDE.matcher(body);
-                    if (!matcher.matches()) { output.append(line); continue; }
+                    if (!matcher.matches()) {
+                        if (ShaderConditionals.isDirective(body)) {
+                            // Join backslash continuations so a multi-line #define or #if is seen as one directive.
+                            StringBuilder logical = new StringBuilder(body);
+                            output.append(line);
+                            while (logical.length() > 0 && logical.charAt(logical.length() - 1) == '\\' && i + 1 < lines.length) {
+                                logical.setLength(logical.length() - 1);
+                                i++;
+                                output.append(lines[i]);
+                                logical.append(ShaderConditionals.trimEol(lines[i]));
+                            }
+                            conditionals.accept(logical.toString());
+                        } else {
+                            output.append(line);
+                        }
+                        continue;
+                    }
+                    String lineEnding = line.endsWith("\r\n") ? "\r\n" : line.endsWith("\n") ? "\n" : "";
+                    if (conditionals.current() == ShaderConditionals.Tri.FALSE) {
+                        output.append(lineEnding); // an include in a dead branch: keep the line count, expand nothing
+                        continue;
+                    }
                     String target = resolveName(name, matcher.group(1));
                     if (target == null) {
                         fail("Unsafe include reference in " + name + ": " + matcher.group(1));
@@ -105,8 +136,6 @@ public final class ShaderIncludeResolver {
                         // Preserve the include directive's line ending. In particular, an
                         // included file without a trailing newline must not merge its final
                         // token with the source line that follows the directive.
-                        String lineEnding = line.endsWith("\r\n") ? "\r\n"
-                                : line.endsWith("\n") ? "\n" : "";
                         if (!lineEnding.isEmpty() && output.length() > 0
                                 && output.charAt(output.length() - 1) != '\n') {
                             output.append(lineEnding);
